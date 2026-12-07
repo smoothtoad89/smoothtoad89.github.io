@@ -2,11 +2,11 @@
 Usage: python3 make_map.py spec.json out.html
 spec.json: {"title","h1","sub",
   "verdicts":[{"label":"Departure","verdict":"NO|POSSIBLE|YES","text":"..."}],
-  "data":{D object: TO, apts[], prof[], wp[] - see SKILL.md} or "data_file":"path",
+  "data":{D object: TO, apts[], prof[], wp[] (each wp may carry "m": OFP MORA in hundreds of ft) - see SKILL.md} or "data_file":"path",
   "notams":[{"g","p","id","w","x"}], "areas":[{"id","label","pts":[[lat,lon],...]}],
   "firs":[["FIR",eet_min],...],
   "cfg":{"risk":[eet_from,eet_to] or null,"riskLabel":"","dp":[lat,lon,"label"] or null,"wpl":["WPT",...],"xw":{"ICAO":[eet_from,eet_to]},
-         "xf":extra_fuel_t_or_null,"pkgLabel":"Package (LIDO 0959Z)","liveLabel":"Live, fetched ~1000Z"},
+         "xf":extra_fuel_t_or_null,"dps":[{"la","lo","n":"SULAK + 202 NM","b":"before-DP action","a":"after-DP action","t":eet_min}],"pkgLabel":"Package (LIDO 0959Z)","liveLabel":"Live, fetched ~1000Z"},
   "footer":"sources, exclusions and caveats (plain text)"}"""
 import json,sys,html,os
 spec=json.load(open(sys.argv[1]));t=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'map_template.html'),encoding='utf-8').read()

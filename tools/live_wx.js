@@ -240,3 +240,77 @@ var _xU=update;update=function(){_xU();plBar();if(tab==='div')dvShow()};
 var _xA=apply;apply=function(){_xA();repDraw();sglScale()};
 var _xL=lwLoad;lwLoad=async function(m){await _xL(m);vaMark();sglScale();await repLoad();repBarTxt();if(TF.on)tfCtl()};
 repDraw();
+
+// ================= Extras 2: decision-point countdown, MORA strip, fuel log, day/night =================
+(function(){const s=document.createElement('style');s.textContent=`
+#dpb{position:absolute;left:10px;top:10px;max-width:calc(100% - 130px);background:var(--card);border:1px solid var(--line);border-left:5px solid var(--route);border-radius:6px;padding:5px 9px;font-size:13px;line-height:1.35;z-index:4;pointer-events:none}
+#dpb b{color:var(--route)}
+#morab{margin:0 0 8px;padding:6px 8px 4px;border:1px solid var(--line);border-radius:6px;background:var(--card);font-size:13px}
+#morab svg{display:block;width:100%;height:64px}
+.fl input{font:inherit;font-size:16px;width:5em;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.fl button{min-height:40px;padding:0 12px;border-radius:6px;border:1px solid var(--line);background:#0a84ff;color:#fff;font-weight:700}
+.fl table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}.fl td,.fl th{border-bottom:1px solid var(--line);padding:4px 3px;text-align:right}.fl td:first-child,.fl th:first-child{text-align:left}
+.night{fill:#00142b;fill-opacity:.13;pointer-events:none}:root[data-theme=dark] .night{fill:#000;fill-opacity:.35}
+.dpm{fill:var(--route);stroke:var(--card);vector-effect:non-scaling-stroke;stroke-width:1.2}`;document.head.appendChild(s)})();
+const DPS=(CFG.dps&&CFG.dps.length?CFG.dps:(CFG.dp?[{la:CFG.dp[0],lo:CFG.dp[1],n:CFG.dp[2],b:'',a:'',t:alongTrack(CFG.dp[0],CFG.dp[1]).t}]:[])).slice().sort((a,b)=>a.t-b.t);
+function nowMs(){return (gOn&&G)||cOn?Date.now():FDATE*1000+(D.TO+T)*60000}
+
+// ---- 1. Next decision point ----
+var gdp=document.createElementNS(NS,'g');gtf.parentNode.insertBefore(gdp,gtf);
+function dpDraw(){const k=1/(2*view.s),s=6*k;gdp.innerHTML=DPS.map((d,i)=>{const[x,y]=P(d.la,d.lo);return `<rect class="dpm" x="${x-s}" y="${y-s}" width="${2*s}" height="${2*s}" transform="rotate(45 ${x} ${y})"><title>DP ${i+1}: ${esc(d.n)}</title></rect>`}).join('')}
+function dpBar(){let b=$('#dpb');if(!DPS.length){if(b)b.remove();return}
+ if(!b){$('#mapw').insertAdjacentHTML('beforeend','<div id="dpb"></div>');b=$('#dpb')}
+ const i=DPS.findIndex(d=>d.t>=T-0.5);if(i<0){b.style.display='none';return}b.style.display='';const d=DPS[i],m=Math.round(d.t-T);
+ b.innerHTML=`<b>DP ${i+1}${DPS.length>1?'/'+DPS.length:''} ${m<=0?'now':'in '+fmt(m)}</b> · ${esc(d.n)} · EET ${fmt(d.t)} (${zt(d.t)})${d.b?`<br>Before: ${esc(d.b)}<br>After: ${esc(d.a)}`:''}`}
+
+// ---- 2. MORA strip (from the OFP navlog) ----
+const MW=D.wp.filter(w=>w.m!=null);
+function moraAt(t){let m=null;for(let i=0;i<MW.length;i++){if(MW[i].t>=t){m=MW[i].m;break}}return m==null&&MW.length?MW[MW.length-1].m:m}
+function moraBar(){if(MW.length<3)return;let b=$('#morab');if(!b){$('.ctl').insertAdjacentHTML('afterend','<div id="morab"></div>');b=$('#morab')}
+ const W=600,H=64,mx=Math.max(160,...MW.map(w=>w.m))*1.08,X=t=>t/EMAX*W,Y=m=>H-4-m/mx*(H-14);
+ let p=`M0 ${H-4}`,prev=0;MW.forEach(w=>{p+=`L${X(prev).toFixed(1)} ${Y(w.m).toFixed(1)}L${X(w.t).toFixed(1)} ${Y(w.m).toFixed(1)}`;prev=w.t});p+=`L${W} ${H-4}Z`;
+ const ahead=MW.filter(w=>w.t>T&&w.t<=T+60),top=ahead.reduce((a,w)=>!a||w.m>a.m?w:a,null),now=moraAt(T);
+ b.innerHTML=`<b>MORA</b> (OFP navlog, per leg): now <b>${now!=null?(now*100).toLocaleString()+' ft':'?'}</b>${top?` · next 60 min max <b style="color:${top.m>=100?'var(--bad)':'inherit'}">${(top.m*100).toLocaleString()} ft</b> (to ${esc(top.n)}, EET ${fmt(top.t)})`:''}
+ <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><line x1="0" x2="${W}" y1="${Y(100)}" y2="${Y(100)}" stroke="var(--bad)" stroke-dasharray="4 3" stroke-width="1" vector-effect="non-scaling-stroke"/>
+ <path d="${p}" fill="color-mix(in srgb,var(--route) 22%,transparent)" stroke="var(--route)" stroke-width="1.2" vector-effect="non-scaling-stroke"/>
+ <line x1="${X(T)}" x2="${X(T)}" y1="0" y2="${H}" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/>
+ <text x="4" y="${Y(100)-3}" font-size="10" fill="var(--bad)">10,000 ft</text></svg>`}
+
+// ---- 3. Fuel log ----
+const FLK='fm_fuel_'+(document.documentElement.dataset.fdate||'')+'_'+D.TO;
+function flGet(){try{return JSON.parse(lsGet(FLK,'[]'))||[]}catch(e){return[]}}
+const XF=CFG.xf!=null?CFG.xf:0,RF=D.prof[D.prof.length-1].r;
+function flExp(t){return at(Math.max(0,Math.min(EMAX,t))).r+XF}
+function flShow(){tab='fuel';document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t==='fuel'));
+ const L=flGet().sort((a,b)=>a.t-b.t);let proj='';
+ if(L.length){const l=L[L.length-1],dl=l.f-flExp(l.t);let rate=0;if(L.length>1){const f=L[0],df=f.f-flExp(f.t);if(l.t-f.t>=10)rate=(dl-df)/(l.t-f.t)}
+  const land=RF+XF+dl+rate*(EMAX-l.t);
+  proj=`<p style="margin:8px 0"><b>Projected landing fuel: ${land.toFixed(1)} t</b> (plan ${(RF+XF).toFixed(1)} t with contingency and extra unused). Now ${dl>=0?'+':''}${dl.toFixed(1)} t vs plan${L.length>1&&rate?`, trend ${rate>0?'+':''}${(rate*60).toFixed(2)} t/h`:''}.<br><span class="k">Alternate + final reserve (OFP REMF at destination): ${RF.toFixed(1)} t.${land<RF+1?' <b style="color:var(--bad)">Projected within 1 t of it.</b>':''}</span></p>`}
+ $('#pane').innerHTML=`<div class="fl"><h3>Fuel log</h3><p class="k" style="margin-top:0">Enter fuel on board. It is logged at the current EET ${fmt(T)} (${zt(T)}) — GPS, clock or slider — and compared with OFP REMF + ${XF.toFixed(1)} t (contingency and extra fuel).</p>
+ <input id="flin" inputmode="decimal" placeholder="FOB t"> <button id="flgo">Log at ${fmt(T)}</button>${proj}
+ <table><tr><th>Time</th><th>EET</th><th>FOB</th><th>Plan</th><th>Diff</th><th></th></tr>${L.map((e,i)=>{const x=flExp(e.t),df=e.f-x;return `<tr><td>${esc(e.z)}</td><td>${fmt(e.t)}</td><td>${e.f.toFixed(1)}</td><td>${x.toFixed(1)}</td><td style="color:${df<-0.5?'var(--bad)':df>0.5?'var(--ok)':'inherit'}">${df>=0?'+':''}${df.toFixed(1)}</td><td><a href="#" data-del="${i}">✕</a></td></tr>`}).join('')}</table>
+ <p class="k">Saved on this device only, for this flight.</p></div>`;
+ $('#flgo').onclick=()=>{const v=parseFloat(($('#flin').value||'').replace(',','.'));if(!(v>0&&v<400))return;const L2=flGet();L2.push({t:T,f:v,z:(gOn&&G)||cOn?new Date().toISOString().slice(11,16).replace(':','')+'Z':zt(T)});lsSet(FLK,JSON.stringify(L2));flShow()};
+ $('#pane').querySelectorAll('[data-del]').forEach(a=>a.onclick=ev=>{ev.preventDefault();const L2=flGet().sort((a,b)=>a.t-b.t);L2.splice(+a.dataset.del,1);lsSet(FLK,JSON.stringify(L2));flShow()})}
+(function(){const tb=document.querySelector('.tabs');if(!tb)return;const b=document.createElement('button');b.setAttribute('role','tab');b.dataset.t='fuel';b.textContent='Fuel';b.setAttribute('aria-selected','false');tb.appendChild(b);
+ b.addEventListener('click',()=>{flShow();const d=$('#dvb');if(d)d.classList.remove('on')})})();
+
+// ---- 4. Day / night ----
+function sunSub(ms){const d=ms/864e5-10957.5,g=rad((357.529+0.98560028*d)%360),q=(280.459+0.98564736*d)%360,L=rad(q+1.915*Math.sin(g)+0.020*Math.sin(2*g)),e=rad(23.439-0.00000036*d);
+ const dec=Math.asin(Math.sin(e)*Math.sin(L)),ra=Math.atan2(Math.cos(e)*Math.sin(L),Math.cos(L)),gmst=(18.697374558+24.06570982441908*d)%24;
+ let lon=(ra*180/Math.PI-gmst*15)%360;if(lon>180)lon-=360;if(lon<-180)lon+=360;return{dec,lon}}
+function sunAlt(la,lo,ms){const s=sunSub(ms),h=rad(lo-s.lon);return Math.asin(Math.sin(rad(la))*Math.sin(s.dec)+Math.cos(rad(la))*Math.cos(s.dec)*Math.cos(h))*180/Math.PI}
+var gnt=document.createElementNS(NS,'g');gg.parentNode.insertBefore(gnt,gg.nextSibling);
+function ntDraw(){const s=sunSub(nowMs()),pts=[];for(let lo=-180;lo<=180;lo+=3){const la=Math.atan(-Math.cos(rad(lo-s.lon))/Math.tan(s.dec))*180/Math.PI;pts.push(P(la,lo))}
+ const pole=s.dec<0?85:-85;pts.push(P(pole,180),P(pole,-180));gnt.innerHTML=`<polygon class="night" points="${pts.map(p=>p.join(',')).join(' ')}"/>`}
+function sunTimes(la,lo,dayMs){const out={};let prev=sunAlt(la,lo,dayMs)>-0.833;for(let m=5;m<=1440;m+=5){const ms=dayMs+m*60000,up=sunAlt(la,lo,ms)>-0.833;if(up!==prev){out[up?'rise':'set']=new Date(ms).toISOString().slice(11,16).replace(':','')+'Z'}prev=up}return out}
+function sunLine(a,t){const ms=FDATE*1000+(D.TO+t)*60000,day=Math.floor(ms/864e5)*864e5,st=sunTimes(a.la,a.lo,day),alt=sunAlt(a.la,a.lo,ms);
+ return `${alt>0?'☀ day':alt>-6?'◐ twilight':'☾ night'} at your time there (${zt(t)}) · ${new Date(day).toISOString().slice(5,10)}: sunrise ${st.rise||'—'}, sunset ${st.set||'—'}`}
+var _sRF=renderField;renderField=function(){_sRF();const a=A[sel];if(!a)return;const t=a.c===D.wp[D.wp.length-1].n?EMAX:a.ct;$('#pane').insertAdjacentHTML('beforeend',`<div class="k" style="margin-top:10px">${sunLine(a,t)}</div>`)};
+
+// hooks
+var _x2U=update;update=function(){_x2U();dpBar();moraBar();ntDraw();
+ const c=cur(),alt=sunAlt(c.la,c.lo,nowMs()),r=$('#read');if(r&&r.children[2]){let e=r.children[2].querySelector('.dn');if(!e){r.children[2].insertAdjacentHTML('beforeend','<span class="dn" style="display:block;font-size:12px"></span>');e=r.children[2].querySelector('.dn')}e.textContent=alt>0?'☀ day at the aircraft':alt>-6?'◐ twilight at the aircraft':'☾ night at the aircraft'}
+ if(tab==='fuel'&&!(document.activeElement&&document.activeElement.id==='flin'))flShow()};
+var _x2A=apply;apply=function(){_x2A();dpDraw()};
+dpDraw();update();

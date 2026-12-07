@@ -47,6 +47,34 @@ async function wx(q) {
   return out;
 }
 
+const ROUTES = new Map(); // callsign -> {r:'OMDB-EGLL'|'' , t:time}
+async function addRoutes(ac, la, lo) {
+  const now = Date.now(), want = [];
+  for (const a of ac) {
+    const cs = (a.flight || '').trim().toUpperCase();
+    if (!/^[A-Z]{3}[0-9][0-9A-Z]{0,4}$/.test(cs)) continue;
+    const c = ROUTES.get(cs);
+    if (c && now - c.t < 3 * 3600e3) { if (c.r) a.route = c.r; continue; }
+    want.push(a);
+  }
+  if (want.length) {
+    try {
+      const r = await fetch('https://api.adsb.lol/api/0/routeset', { method: 'POST', headers: { ...UA, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ planes: want.slice(0, 150).map(a => ({ callsign: a.flight.trim(), lat: a.lat ?? la, lng: a.lon ?? lo })) }), signal: AbortSignal.timeout(5000) });
+      if (r.ok) {
+        const arr = await r.json();
+        for (const x of (Array.isArray(arr) ? arr : [])) {
+          const cs = String(x.callsign || '').trim().toUpperCase(); if (!cs) continue;
+          const codes = x.airport_codes && x.airport_codes !== 'unknown' && x.plausible !== false && x.plausible !== 0 ? String(x.airport_codes) : '';
+          ROUTES.set(cs, { r: codes, t: now });
+        }
+      } else ROUTES.set('__err', { r: 'adsb.lol HTTP ' + r.status, t: now });
+    } catch (e) { ROUTES.set('__err', { r: 'adsb.lol ' + e.message, t: now }); }
+    for (const a of want) { const c = ROUTES.get(a.flight.trim().toUpperCase()); if (c && c.r) a.route = c.r; }
+  }
+  if (ROUTES.size > 5000) ROUTES.clear();
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', ORIGIN);
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
@@ -61,7 +89,7 @@ module.exports = async (req, res) => {
   if (!(Math.abs(la) <= 90 && Math.abs(lo) <= 180)) return res.status(404).end();
   const errs = [];
   for (const [name, fn] of [['adsb.fi', adsbfi], ['opensky-network.org', opensky]]) {
-    try { const ac = await fn(+la.toFixed(3), +lo.toFixed(3), d); res.setHeader('X-Source', name); return res.status(200).json({ ac }); }
+    try { const ac = await fn(+la.toFixed(3), +lo.toFixed(3), d); await addRoutes(ac, la, lo); res.setHeader('X-Source', name); const e = ROUTES.get('__err'); return res.status(200).json({ ac, routeErr: e ? e.r : undefined }); }
     catch (e) { errs.push(String(e.message || e)); }
   }
   return res.status(502).json({ ac: [], msg: errs.join('; ') });

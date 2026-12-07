@@ -1,7 +1,8 @@
 name: Live weather
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '4,19,34,49 * * * *'
+    - cron: '11,26,41,56 * * * *'
   push:
     branches: [main]
   workflow_dispatch:

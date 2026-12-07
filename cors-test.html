@@ -1,5 +1,5 @@
 <!DOCTYPE html><meta charset="utf-8"><title>cors test</title><pre id="o">running</pre><script>
 (async()=>{const o=document.getElementById('o');let s='';
-for(const u of ['https://opensky-network.org/api/states/all?lamin=24for(const u of [lomin=54for(const u of [lamax=26for(const u of [lomax=56','https://api.adsb.lol/v2/lat/25.25/lon/55.36/dist/100','https://opendata.adsb.fi/api/v2/lat/25.25/lon/55.36/dist/100','https://api.airplanes.live/v2/point/25.25/55.36/100']){
+for(const u of ['https://raw.githubusercontent.com/smoothtoad89/smoothtoad89.github.io/wx/latest.json','https://opensky-network.org/api/states/all?lamin=24&lomin=54&lamax=26&lomax=56','https://api.adsb.lol/v2/lat/25.25/lon/55.36/dist/100','https://opendata.adsb.fi/api/v2/lat/25.25/lon/55.36/dist/100','https://api.airplanes.live/v2/point/25.25/55.36/100']){
  try{const t0=Date.now();const r=await fetch(u);const j=await r.json();s+=u+' OK '+r.status+' n='+((j.ac||j.aircraft||j.states||[]).length)+' '+(Date.now()-t0)+'ms keys='+Object.keys((j.ac||j.aircraft||[{}])[0]||{}).slice(0,30).join(',')+'\n'}catch(e){s+=u+' FAIL '+e.message+'\n'}}
 o.textContent=s})();</script>

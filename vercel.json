@@ -1,7 +1,19 @@
 {
   "rewrites": [
-    { "source": "/v2/lat/:la/lon/:lo/dist/:d", "destination": "/api/relay?la=:la&lo=:lo&d=:d" },
-    { "source": "/wx", "destination": "/api/relay?mode=wx" }
+    {
+      "source": "/v2/lat/:la/lon/:lo/dist/:d",
+      "destination": "/api/relay?la=:la&lo=:lo&d=:d"
+    },
+    {
+      "source": "/wx",
+      "destination": "/api/relay?mode=wx"
+    },
+    {
+      "source": "/pirep",
+      "destination": "/api/relay?mode=pirep"
+    }
   ],
-  "github": { "silent": true }
+  "github": {
+    "silent": true
+  }
 }

@@ -51,7 +51,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:12px;padding:0 m
 .pin.sel{stroke:var(--ink);stroke-width:3}
 .lbl{fill:var(--ink);paint-order:stroke;stroke:var(--sea);stroke-width:3px;font-family:ui-monospace,Menlo,Consolas,monospace;pointer-events:none}
 .wpl{fill:var(--route);paint-order:stroke;stroke:var(--sea);stroke-width:3px;font-family:ui-monospace,Menlo,Consolas,monospace;pointer-events:none}
-.zb{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
+.zb{position:absolute;right:10px;top:10px;bottom:10px;display:flex;flex-direction:column;flex-wrap:wrap-reverse;align-content:flex-start;gap:6px;pointer-events:none}.zb>*{pointer-events:auto}
 .zb button{width:44px;height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);font-size:20px;cursor:pointer}
 .legend{position:absolute;left:10px;bottom:10px;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 9px;font-size:13px;display:flex;flex-wrap:wrap;gap:4px 12px;max-width:calc(100% - 20px)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
@@ -77,7 +77,7 @@ input[type=range]{width:100%;accent-color:var(--route);height:44px}
 .read span{color:var(--mute);font-size:13px}
 @media(max-width:600px){.read{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
-<div class="ctl"><button id="play" aria-label="Play">▶</button><input type="range" id="eet" min="0" max="383" step="1" value="0" aria-label="Elapsed time from takeoff"><div class="clk" id="clk">0:00<small>1353Z</small></div></div>
+<div class="ctl"><button id="play" aria-label="Play">▶</button><input type="range" id="eet" min="0" max="999" step="1" value="0" aria-label="Elapsed time from takeoff"><div class="clk" id="clk">0:00<small>1353Z</small></div></div>
 <div id="gpsbar" class="gpsbar" hidden></div><section class="verd vlow">
 {{VERDICTS}}
 </section>
@@ -111,7 +111,7 @@ h3{font-size:17px;margin:4px 0 6px}
 <style>.st{padding:0 max(3vw,14px) 18px}.st table{width:100%;border-collapse:collapse;font-size:14px;background:var(--card)}.st td,.st th{border:1px solid var(--line);padding:6px 7px;vertical-align:top;text-align:left}.st th{background:var(--bg)}.st h2{font-size:22px;margin:18px 0 8px}.st small{color:var(--mute)}</style>
 {{STATIC}}
 <style>footer{padding:0 max(3vw,14px) 24px;color:var(--mute);font-size:13px;max-width:1100px}</style>
-<footer>Built from the EK142 OFP package (LIDO weather 0959Z) plus live METAR/TAF fetched ~1000Z on 7 Dec from aviationweather.gov (NOAA) and, for OJAQ and HESH, ourairports.com. The GPS button uses the device's own location (needs a device with GPS and a clear sky view; works offline). Weather states are judged at the time you pass each field and do not update by themselves. Airport positions are from general knowledge: distances are great-circle estimates (±5 NM) for situational awareness, not for navigation. Exclusions: OMRK, OIIE (table); OERK, OEDF, OEJN (CO1709 emergency only); OLBA (CO122/25); OMDW 2000–2045Z (runway closed). Coastlines and borders: Natural Earth 1:110m (world-atlas), built into the page.</footer>
+<footer>{{FOOTER}}</footer>
 
 <script>
 var D={{DATA}};
@@ -135,7 +135,7 @@ const gc=(a,b,c,d)=>{const x=Math.sin(rad(c-a)/2)**2+Math.cos(rad(a))*Math.cos(r
 const fmt=m=>{m=Math.round(m);return Math.floor(m/60)+':'+String(m%60).padStart(2,'0')};
 const zt=m=>{m=Math.round(D.TO+m)%1440;return String(Math.floor(m/60)).padStart(2,'0')+String(m%60).padStart(2,'0')+'Z'};
 const excl=(a,t)=>a.x&&!(CFG.xw[a.c]&&(t<CFG.xw[a.c][0]||t>CFG.xw[a.c][1]));
-const DA=new Set(['D','A1','A2']);
+const DA=new Set(['D','A1','A2']);const EMAX=Math.round(D.prof[D.prof.length-1].t);$('#eet').max=EMAX;
 let view={x:0,y:-340,s:1}, sel=null, tab='near', T=0, follow=false;
 
 // layers
@@ -189,11 +189,11 @@ function place(k){const c=cur();const[x,y]=P(c.la,c.lo);$('#ac').setAttribute('t
 function fir(t){let f=FIRS[0][0];FIRS.forEach(x=>{if(t>=x[1])f=x[0]});return f}
 function update(){const c=cur();NR=nearest(T,c.la,c.lo);gpsDraw();
  $("#clk").innerHTML=`${fmt(T)}<small>${cOn?hhmm(cTO+T)+"Z":zt(T)}</small>`;
- const n=NR[0],dd=NR.find(o=>DA.has(o.a.k));const fob=c.r+21.3;
+ const n=NR[0],dd=NR.find(o=>DA.has(o.a.k));const fob=CFG.xf!=null?c.r+CFG.xf:null;
  $('#read').innerHTML=`<div><span>Nearest usable</span><b style="color:${col[n.a.wx]}">${esc(n.a.c)} ${Math.round(n.d)} NM</b>${esc(n.a.n)}</div>
  <div><span>Nearest D/A1/A2</span><b style="color:${col[dd.a.wx]}">${esc(dd.a.c)} ${Math.round(dd.d)} NM</b>${esc(dd.a.n)}</div>
- <div><span>${c.gps?'GPS position':'Planned position'} · FIR</span><b class="mono" style="font-size:15px">${Math.abs(c.la).toFixed(1)}${c.la>=0?'N':'S'} ${Math.abs(c.lo).toFixed(1)}${c.lo>=0?'E':'W'}</b>${fir(T)}${T>=224&&T<=270?' · <b style="display:inline;font-size:14px;color:var(--warn)">risk window</b>':''}</div>
- <div><span>OFP REMF · expected FOB</span><b>${c.r.toFixed(1)} t</b>~${fob.toFixed(1)} t if extra not used</div>`;
+ <div><span>${c.gps?'GPS position':'Planned position'} · FIR</span><b class="mono" style="font-size:15px">${Math.abs(c.la).toFixed(1)}${c.la>=0?'N':'S'} ${Math.abs(c.lo).toFixed(1)}${c.lo>=0?'E':'W'}</b>${fir(T)}${CFG.risk&&T>=CFG.risk[0]&&T<=CFG.risk[1]?' · <b style="display:inline;font-size:14px;color:var(--warn)">risk window</b>':''}</div>
+ <div><span>OFP REMF · expected FOB</span><b>${c.r.toFixed(1)} t</b>${fob!=null?'~'+fob.toFixed(1)+' t if extra not used':'OFP remaining fuel'}</div>`;
  if(follow){view.x=P(c.la,c.lo)[0];view.y=P(c.la,c.lo)[1]}
  apply();if(tab==='near')renderNear();if(tab==='notam')renderNot()}
 
@@ -208,7 +208,7 @@ function renderField(){const a=A[sel];if(!a){$('#pane').innerHTML='<p class="k">
  ${a.x?`<p class="nt on"><b>Excluded</b>${esc(a.x)}</p>`:''}
  <p style="margin:8px 0">${esc(a.note).replace(/&lt;\/?b&gt;/g,'')}</p>
  <div class="k">Closest to route</div><div class="nm">${a.cn} NM at EET ${fmt(a.ct)} (${zt(a.ct)}) · now ${Math.round(d)} NM</div>
- ${rep('Package (LIDO 0959Z)',a.pm,a.pt)}${rep('Live, fetched ~1000Z from '+a.src,a.lm,a.lt)}
+ ${rep(CFG.pkgLabel||'Package',a.pm,a.pt)}${rep((CFG.liveLabel||'Fetched at briefing')+' from '+a.src,a.lm,a.lt)}
  ${!a.pm&&!a.pt&&!a.lm&&!a.lt?'<p class="k">No METAR or TAF found for this field.</p>':''}
  ${nots.length?'<div class="k">NOTAMs active at your time</div>'+nots.map(n=>`<div class="nt on"><b>${esc(n.id)} · ${esc(n.w)}</b>${esc(n.x)}</div>`).join(''):''}`}
 function renderNot(){const q=($('#q')&&$('#q').value||'').toLowerCase();const f=fir(T);
@@ -239,8 +239,8 @@ function gpsDraw(){const gm=$('#gm');if(!(gOn&&G)){gm.style.display='none';retur
  const accU=Math.min(G.acc/1852/60*10,40);$('#gacc').setAttribute('cx',x);$('#gacc').setAttribute('cy',y);$('#gacc').setAttribute('r',Math.max(accU,9*k))}
 function alongTrack(la,lo){let best=null;for(const r of D.prof){const d=gc(la,lo,r.la,r.lo);if(!best||d<best.d)best={t:r.t,d}}return best}
 let gDog=null;function gpsMsg(h){const b=$('#gpsbar');b.hidden=false;b.innerHTML=h}
-function gpsFix(p){const c=p.coords;G={la:c.latitude,lo:c.longitude,acc:c.accuracy||0,hdg:(c.heading!=null&&!isNaN(c.heading)&&c.speed>20)?c.heading:null,spd:c.speed,time:p.timestamp};
- const a=alongTrack(G.la,G.lo);T=Math.max(0,Math.min(383,Math.round(a.t)));$('#eet').value=T;
+function gpsFix(p){const c=p.coords;G={la:c.latitude,lo:c.longitude,alt:c.altitude,acc:c.accuracy||0,hdg:(c.heading!=null&&!isNaN(c.heading)&&c.speed>20)?c.heading:null,spd:c.speed,time:p.timestamp};
+ const a=alongTrack(G.la,G.lo);T=Math.max(0,Math.min(EMAX,Math.round(a.t)));$('#eet').value=T;
  const gs=c.speed!=null?Math.round(c.speed*1.94384)+' kt':'—';
  gpsMsg(`<b>GPS position in use</b> · ${Math.abs(G.la).toFixed(2)}${G.la>=0?'N':'S'} ${Math.abs(G.lo).toFixed(2)}${G.lo>=0?'E':'W'} · ±${Math.round(G.acc)} m · GS ${gs} · fix ${new Date(G.time).toISOString().slice(11,16)}Z<br><span style="color:var(--mute)">Nearest fields and distances are from this position. Slider set to the nearest point on the planned route: EET ${fmt(T)}, ${Math.round(a.d)} NM from it.</span>`);
  if(follow){const[x,y]=P(G.la,G.lo);view.x=x;view.y=y}update()}
@@ -253,7 +253,7 @@ $('#gps').addEventListener('click',()=>{if(gOn){gpsStop();gpsMsg('<b>GPS off</b>
  if(cOn)clkStop();clearTimeout(gDog);gDog=setTimeout(()=>{if(gOn&&!G)gpsMsg('<b>GPS · no answer from the iPad\u2019s location service after 20 s.</b><br>Check: Settings \u203a Privacy &amp; Security \u203a Location Services is on, and the app you opened this in (e.g. Documents) is set to <i>While Using</i>. If the app is not in that list, it cannot give this page a position \u2014 press <b>CLK</b> instead. Wi-Fi-only iPads have no GPS. Inside the aircraft a first fix can take a few minutes near a window.')},20000);
  try{gWatch=navigator.geolocation.watchPosition(gpsFix,gpsErr,{enableHighAccuracy:true,maximumAge:15000,timeout:60000})}catch(e){gpsErr({code:0})}});
 var cOn=false,cTimer=null,cTO=D.TO;function hhmm(m){return String(Math.floor(((m%1440)+1440)%1440/60)).padStart(2,'0')+String(((m%60)+60)%60).padStart(2,'0');}
-function clkTick(){const n=new Date(),now=n.getUTCHours()*60+n.getUTCMinutes();let m=(now-cTO+1440)%1440;let st='';if(m>1200){st=' \u00b7 before takeoff, showing 0:00';m=0}else if(m>383){st=' \u00b7 past planned landing';m=383}
+function clkTick(){const n=new Date(),now=n.getUTCHours()*60+n.getUTCMinutes();let m=(now-cTO+1440)%1440;let st='';if(m>1200){st=' \u00b7 before takeoff, showing 0:00';m=0}else if(m>EMAX){st=' \u00b7 past planned landing';m=EMAX}
  T=m;$('#eet').value=T;update();
  const b=$('#gpsbar');b.hidden=false;if(!b.querySelector('#cto')){b.innerHTML='<b>Clock position</b> \u00b7 actual takeoff <input id="cto" inputmode="numeric" maxlength="4" value="'+hhmm(cTO)+'">Z \u00b7 <span id="cst"></span><br><span style="color:var(--mute)">Flight-plan position for the time now, from the device clock. Edit the takeoff time if it differed from the plan. Updates every 15 s; moving the slider stops it.</span>';
   b.querySelector('#cto').addEventListener('change',e=>{const v=e.target.value.replace(/\D/g,'');if(v.length===4){const h=+v.slice(0,2),mm=+v.slice(2);if(h<24&&mm<60){cTO=h*60+mm;clkTick()}}})}
@@ -265,11 +265,11 @@ $('#eet').addEventListener('pointerdown',()=>{if(gOn){gpsStop();gpsMsg('<b>GPS p
 $('#zf').addEventListener('click',()=>{follow=!follow;$('#zf').style.background=follow?'var(--route)':'';if(follow&&view.s<2.5)view.s=2.5;update()});
 $('#eet').addEventListener('input',e=>{T=+e.target.value;update()});
 let timer=null;$('#play').addEventListener('click',()=>{if(timer){clearInterval(timer);timer=null;$('#play').textContent='▶';return}
- $('#play').textContent='❚❚';timer=setInterval(()=>{T=T>=383?0:T+1;$('#eet').value=T;update()},120)});
-let fitted=false;function fit(){const W=svg.clientWidth;if(!W)return false;const[x0]=P(0,-6),[x1]=P(0,58);view.x=(x0+x1)/2;view.y=P(33,0)[1];view.s=W/((x1-x0)*2.0);return true}
+ $('#play').textContent='❚❚';timer=setInterval(()=>{T=T>=EMAX?0:T+1;$('#eet').value=T;update()},120)});
+let fitted=false;function fit(){const W=svg.clientWidth,H=svg.clientHeight||W*.6;if(!W)return false;const pts=D.prof.map(r=>P(r.la,r.lo));const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);view.x=(x0+x1)/2;view.y=(y0+y1)/2;view.s=Math.min(W/((x1-x0)*1.25*2.0),H/((y1-y0)*1.35*2.0),14);return true}
 let touched=false;const ro=new ResizeObserver(()=>{if(!touched&&!follow)fit();apply()});ro.observe(svg);
 // start: fit whole route; open at now if the flight is underway
-(function(){const now=new Date(),m=(now.getUTCHours()*60+now.getUTCMinutes())-D.TO;const sameDay=now.getUTCFullYear()===2026&&now.getUTCMonth()===11&&now.getUTCDate()===7;if(sameDay&&m>0&&m<383)T=m;$('#eet').value=T;
+(function(){const fd=document.documentElement.dataset.fdate;if(fd){const m=(Date.now()-(Date.parse(fd+'T00:00:00Z')+D.TO*60000))/60000;if(m>0&&m<EMAX)T=Math.round(m)}$('#eet').value=T;
  fitted=fit()})();
 update();setTab('near');
 }

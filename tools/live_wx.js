@@ -101,9 +101,9 @@ async function tfLoad(){if(!TF.on)return;const b=await tfCfg();if(!b){TF.err='tr
  tfDraw();tfBar();tfPop()}
 function tfCol(a){const f=typeof a.alt_baro==='number'?a.alt_baro:0;return f>=29000?'#0b3d91':f>=10000?'#1f7ae0':'#7aa7d9'}
 function tfDraw(){gtf.innerHTML='';if(!TF.on||!TF.ac.length)return;const k=1/(2*view.s),s=7*k;
- gtf.innerHTML=TF.ac.map((a,i)=>{const[x,y]=P(a.lat,a.lon),tr=a.track||a.true_heading||0,f=typeof a.alt_baro==='number'?a.alt_baro:null,vr=a.baro_rate||a.geom_rate||0;
+ gtf.innerHTML=TF.ac.map((a,i)=>{if(!tfVis(a))return'';const[x,y]=P(a.lat,a.lon),tr=a.track||a.true_heading||0,f=typeof a.alt_baro==='number'?a.alt_baro:null,vr=a.baro_rate||a.geom_rate||0;
   const fl=f==null?'':'F'+String(Math.round(f/100)).padStart(3,'0')+(vr>500?'↑':vr<-500?'↓':'');const cs=(a.flight||a.r||'').trim();
-  return `<g class="tfc" data-i="${i}" data-hex="${esc(a.hex)}" transform="translate(${x} ${y})"><path d="M0,${-s} L${s*.6},${s*.7} L0,${s*.35} L${-s*.6},${s*.7}Z" transform="rotate(${tr})" fill="${tfCol(a)}" stroke="#fff" stroke-width="${.8*k}"/><text x="${s*1.1}" y="${s*.4}" font-size="${10*k}" class="tft">${esc(cs||a.hex)}</text></g>`}).join('')}
+  return `<g class="tfc" data-i="${i}" data-hex="${esc(a.hex)}" transform="translate(${x} ${y})"><path d="M0,${-s} L${s*.6},${s*.7} L0,${s*.35} L${-s*.6},${s*.7}Z" transform="rotate(${tr})" fill="${tfColR(a)}" stroke="#fff" stroke-width="${.8*k}"/><text x="${s*1.1}" y="${s*.4}" font-size="${10*k}" class="tft">${esc(cs||a.hex)}</text></g>`}).join('')}
 function tfBar(){const b=$('#lwbar');if(!b)return;const sp=b.querySelector('span');if(!sp)return;let e=sp.querySelector('.tfl');if(!e){sp.insertAdjacentHTML('beforeend','<br><span class="tfl" style="font-size:13px"></span>');e=sp.querySelector('.tfl')}
  e.innerHTML=TF.on?`<b>Traffic (TFC):</b> ${TF.err?`<span style="color:var(--warn)">${esc(TF.err)}</span>`:`${TF.ac.length} aircraft within 250 NM of ${gOn&&G?'your GPS position':'the planned position'} · ${new Date(TF.t).toISOString().slice(11,19)}Z`} · data: ${TF.src&&TF.src.includes('opensky')?'The OpenSky Network (opensky-network.org)':TF.src==='adsb.fi'?'adsb.fi community feed (personal, non-commercial use)':esc(TF.src||'ADS-B network')}, awareness only`:'<b>Traffic (TFC):</b> off'}
 function tfShow(i){const a=TF.ac[i];if(!a)return;TF.sel=a.hex;tfPop()}
@@ -116,6 +116,7 @@ function tfPop(){let p=$('#tfpop');if(!TF.sel||!TF.on){if(p)p.remove();return}
   p.innerHTML=`<a href="#" id="tfx" style="float:right;text-decoration:none;font-size:15px;margin-left:8px">✕</a><b style="font-size:15px">${esc((a.flight||'').trim()||a.hex)}</b>${a.t?' · '+esc(a.t):''}
   ${a.airline||a.ownOp?`<div>${esc(a.airline||a.ownOp)}</div>`:''}${a.route?(()=>{const[o,d]=a.route.split('-'),n=a.rnames||[];return `<div style="margin:3px 0"><b>${esc(o)}</b> ${esc(n[0]||'')}<br>→ <b>${esc(d)}</b> ${esc(n[1]||'')}</div>`})():''}<div class="k">${esc(a.r||'')}${a.desc?' · '+esc(a.desc):''}</div>
   <div>${f==null?'Level ?':'FL'+String(Math.round(f/100)).padStart(3,'0')}${vr&&Math.abs(vr)>100?` · ${vr>0?'+':''}${vr} fpm`:''}</div>
+  ${tfRelTxt(a)}
   <div>GS ${a.gs!=null?Math.round(a.gs)+' kt':'?'} · track ${a.track!=null?Math.round(a.track)+'°':'?'}</div>
   <div>Squawk ${esc(a.squawk||'?')}${a.emergency?` <b style="color:var(--bad)">${esc(a.emergency)}</b>`:''}</div>
   <div class="k" style="font-size:11px;margin-top:3px">Position ${age} s old${a.route?' · route from adsbdb.com, may be wrong':''} · awareness only</div>`;
@@ -126,7 +127,7 @@ svg.addEventListener('pointerup',e=>{if(moved)return;const el=document.elementFr
 var _tfA=apply;apply=function(){_tfA();tfDraw();tfPop()};
 (function(){const zb=document.querySelector('.zb');if(!zb)return;const b=document.createElement('button');b.id='tfcb';b.textContent='TFC';b.title='Live traffic (ADS-B, needs a connection)';b.style.cssText='font-size:11px;font-weight:700';zb.insertBefore(b,$('#zf'));
  b.addEventListener('click',()=>{TF.on=!TF.on;b.classList.toggle('on',TF.on);clearInterval(TF.timer);if(TF.on){tfLoad();TF.timer=setInterval(()=>{if(!document.hidden)tfLoad()},10000)}else{tfDraw();tfBar();tfPop()}});
- const s=document.createElement('style');s.textContent='#tfcb.on{background:#0a84ff;color:#fff;border-color:#0a84ff}.tfc{cursor:pointer}.tft{font-family:ui-monospace,Menlo,monospace;fill:#0b3d91;paint-order:stroke;stroke:#fff;stroke-width:3px;vector-effect:non-scaling-stroke}';document.head.appendChild(s)})();
+ const s=document.createElement('style');s.textContent='#tfcb.on{background:#0a84ff;color:#fff;border-color:#0a84ff}.tfc{cursor:pointer}.tft{font-family:ui-monospace,Menlo,monospace;fill:light-dark(#0b3d91,#9fd0ff);paint-order:stroke;stroke:var(--sea);stroke-width:3px;vector-effect:non-scaling-stroke}';document.head.appendChild(s)})();
 var _tfL=lwLoad;lwLoad=async function(m){await _tfL(m);tfBar()};
 
 // ---- Fresh METAR/TAF/SIGMET on demand through the relay (falls back to the GitHub file) ----
@@ -138,3 +139,104 @@ async function lwRelay(got){const b=await tfCfg();if(!b||navigator.onLine===fals
  Object.assign(base.metar,j.metar||{});Object.assign(base.taf,j.taf||{});if(Array.isArray(j.sigmet)&&j.sigmet.length)base.sigmet=j.sigmet;
  base.updated=j.updated;base.via='relay';try{(await caches.open(LWC)).put('wx/latest.json',new Response(JSON.stringify(base),{headers:{'Content-Type':'application/json'}}))}catch(e){}
  return base}
+
+// ================= Extras: night mode, plan vs actual, divert, traffic by level, pilot reports, VA/TC =================
+function zbBtn(id,txt,title,fn){const zb=document.querySelector('.zb');if(!zb)return null;const b=document.createElement('button');b.id=id;b.textContent=txt;b.title=title;b.setAttribute('aria-label',title);b.style.cssText='font-size:11px;font-weight:700';zb.insertBefore(b,$('#zf'));b.addEventListener('click',fn);return b}
+function lsGet(k,d){try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}}
+function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+(function(){const s=document.createElement('style');s.textContent=`
+#ntb.on,#dvb.on,#repb.on{background:#0a84ff;color:#fff;border-color:#0a84ff}
+:root[data-theme=dark] body{filter:brightness(.82)}
+:root[data-theme=dark] mark{background:#5a1a1a;color:#ffb3b3}
+:root[data-theme=dark] .zb button{background:#0e1c28;color:#cfe3f2}
+#plbar b.ah{color:var(--ok)}#plbar b.bh{color:var(--warn)}
+.pir{cursor:pointer;stroke:var(--card);vector-effect:non-scaling-stroke;stroke-width:1}
+.dvr{padding:7px 4px;border-bottom:1px solid var(--line);cursor:pointer}.dvr .nm{font-size:15px}
+.sgl{font:700 14px ui-monospace,Menlo,monospace;paint-order:stroke;stroke:var(--sea);stroke-width:3px;pointer-events:none}
+#tfctl{font-size:13px;margin:0 0 8px}#tfctl input[type=text]{font:inherit;font-size:16px;width:3.6em;padding:2px 5px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink)}`;document.head.appendChild(s)})();
+
+// ---- 1. Night mode (remembered on this device) ----
+function ntSet(v){if(v)document.documentElement.dataset.theme=v;else delete document.documentElement.dataset.theme;lsSet('fm_theme',v||'');const b=$('#ntb');if(b)b.classList.toggle('on',v==='dark')}
+zbBtn('ntb','☾','Night mode',()=>ntSet(document.documentElement.dataset.theme==='dark'?'light':'dark'));
+ntSet(lsGet('fm_theme',''));
+
+// ---- 2. Ahead / behind plan from GPS ----
+const PLK='fm_ato_'+(document.documentElement.dataset.fdate||'')+'_'+D.TO;
+function plATO(){const v=+lsGet(PLK,NaN);return isNaN(v)?D.TO:v}
+function plTko(){let a=plATO();if(a<D.TO-720)a+=1440;return FDATE*1000+a*60000}
+function plBar(){let b=$('#plbar');if(!(gOn&&G)){if(b)b.remove();return}
+ if(!b){$('#gpsbar').insertAdjacentHTML('afterend','<div id="plbar" class="gpsbar"></div>');b=$('#plbar')}
+ const al=alongTrack(G.la,G.lo),now=Date.now(),el=(now-plTko())/60000,hm=t=>new Date(t).toISOString().slice(11,16).replace(':','')+'Z';
+ const atoIn=`Actual takeoff <input id="ato" inputmode="numeric" maxlength="4" value="${hhmm(plATO())}">Z`;
+ let h;
+ if(el<0)h=`<b>Plan vs actual</b> · not airborne yet (takeoff set to ${hhmm(plATO())}Z). ${atoIn}`;
+ else{const d=Math.round(el-al.t),w=D.wp.filter(x=>x.t>al.t).slice(0,3),eta=now+(EMAX-al.t)*60000,plEta=plTko()+EMAX*60000;
+  h=`<b>Plan vs actual:</b> <b class="${d>0?'bh':'ah'}">${d===0?'on time':Math.abs(d)+' min '+(d>0?'behind':'ahead of')+' plan'}</b> · you are where the plan has you at EET ${fmt(al.t)}, actual elapsed ${fmt(el)}<br>
+  ETA ${esc(D.wp[D.wp.length-1].n)} <b>${hm(eta)}</b> (plan ${hm(plEta)})${w.length?' · next: '+w.map(x=>`${esc(x.n)} ${hm(now+(x.t-al.t)*60000)}`).join(', '):''}
+  ${al.d>50?`<br><span style="color:var(--warn)">${Math.round(al.d)} NM off the planned track: times are approximate.</span>`:''}
+  <br><span style="color:var(--mute)">${atoIn} · revised times assume the planned speeds from here.</span>`}
+ const had=document.activeElement&&document.activeElement.id==='ato';if(had)return;b.innerHTML=h;
+ $('#ato').addEventListener('change',e=>{const v=e.target.value.replace(/\D/g,'');if(v.length===4&&+v.slice(0,2)<24&&+v.slice(2)<60){lsSet(PLK,+v.slice(0,2)*60+ +v.slice(2));cTO=plATO();plBar()}})}
+if(!isNaN(+lsGet(PLK,NaN)))cTO=plATO();
+
+// ---- 4. Divert: nearest usable fields from where you are now ----
+function brg(a,b,c,d){const y=Math.sin(rad(d-b))*Math.cos(rad(c)),x=Math.cos(rad(a))*Math.sin(rad(c))-Math.sin(rad(a))*Math.cos(rad(c))*Math.cos(rad(d-b));return (Math.atan2(y,x)*180/Math.PI+360)%360}
+function planGS(t){const a=at(Math.max(0,t-3)),b=at(Math.min(EMAX,t+3)),dt=Math.min(EMAX,t+3)-Math.max(0,t-3);return dt>0?gc(a.la,a.lo,b.la,b.lo)/dt*60:0}
+function dvShow(){tab='div';document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected','false'));const c=cur();
+ const gsG=gOn&&G&&G.spd>25?G.spd*1.94384:null,gs=gsG||planGS(T)||450;
+ const rows=NR.slice(0,10).map(o=>{const a=o.a,b=Math.round(brg(c.la,c.lo,a.la,a.lo)),m=o.d/gs*60,lm=LW&&LW.metar[a.c],met=lm?lm.raw:(a.lm||a.pm||'');
+  return `<div class="dvr" data-c="${a.c}"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;column-gap:8px"><span><span class="dot" style="display:inline-block;background:${col[a.wx]}"></span> <b>${esc(a.c)}</b><span class="tag">${esc(a.k)}</span> ${esc(a.n)}</span>
+  <span class="nm" style="margin-left:auto"><b>${String(b).padStart(3,'0')}°T</b> ${Math.round(o.d)} NM · ${fmt(m)}</span></div>${met?`<div style="font:12px/1.35 ui-monospace,Menlo,monospace;margin-top:3px">${lwHl(met)}${lm?'':' <span class="k">(briefing copy)</span>'}</div>`:'<div class="k">no METAR</div>'}</div>`}).join('');
+ $('#pane').innerHTML=`<h3>Divert from ${c.gps?'GPS position':'planned position at EET '+fmt(T)}</h3><p class="k" style="margin-top:0">${Math.abs(c.la).toFixed(2)}${c.la>=0?'N':'S'} ${Math.abs(c.lo).toFixed(2)}${c.lo>=0?'E':'W'} · times at ${Math.round(gs)} kt ${gsG?'GPS ground speed':'planned ground speed'} · direct great circle, true bearings, no descent or approach allowance. Exclusions applied. Tap a field for full weather and NOTAMs.</p>${rows}`;
+ const b=$('#dvb');if(b)b.classList.add('on')}
+$('#pane').addEventListener('click',e=>{const r=e.target.closest('.dvr');if(r)choose(r.dataset.c)});
+zbBtn('dvb','DIV','Divert: nearest fields from your position',()=>{dvShow();const p=$('#pane');p.scrollTop=0;if(innerWidth<=900)p.scrollIntoView({behavior:'smooth',block:'start'})});
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{const d=$('#dvb');if(d)d.classList.remove('on')}));
+
+// ---- 5. Traffic coloured by height relative to you ----
+TF.own=+lsGet('fm_ownfl',0)||0;TF.near=lsGet('fm_tfnear','')==='1';
+function tfOwn(){if(TF.own)return{ft:TF.own*100,geo:false};if(gOn&&G&&G.alt!=null&&G.alt>300)return{ft:G.alt*3.28084,geo:true};return null}
+function tfRel(a){const o=tfOwn();if(!o)return null;const h=o.geo?(a.alt_geom??a.alt_baro):a.alt_baro;return typeof h==='number'?h-o.ft:null}
+function tfVis(a){if(!TF.near)return true;const r=tfRel(a);return r==null||Math.abs(r)<=5000}
+function tfColR(a){const r=tfRel(a);if(r==null)return tfCol(a);return Math.abs(r)<=2000?'#ff9500':r>0?'#2fb6ff':'#8e8e93'}
+function tfRelTxt(a){const r=tfRel(a),o=tfOwn();if(r==null)return'';const v=Math.round(r/100)*100;return `<div style="color:${tfColR(a)};font-weight:700">${v===0?'Same level as you':Math.abs(v).toLocaleString()+' ft '+(v>0?'above':'below')+' you'}${o.geo?' (from GPS altitude, approx.)':''}</div>`}
+function tfCtl(){let c=$('#tfctl');if(!TF.on){if(c)c.remove();return}if(c)return;
+ $('#lwbar').insertAdjacentHTML('afterend',`<div id="tfctl" class="gpsbar">Traffic colours: <b style="color:#ff9500">■ within 2,000 ft</b> <b style="color:#2fb6ff">■ above</b> <b style="color:#8e8e93">■ below</b> · your level FL<input type="text" id="ownfl" inputmode="numeric" maxlength="3" placeholder="GPS" value="${TF.own||''}"> <label style="white-space:nowrap"><input type="checkbox" id="tfnear" ${TF.near?'checked':''}> only ±5,000 ft</label><br><span style="color:var(--mute)">Leave FL blank to use GPS altitude (approx.). Without either, traffic is coloured by altitude band.</span></div>`);
+ $('#ownfl').addEventListener('change',e=>{TF.own=+e.target.value.replace(/\D/g,'')||0;lsSet('fm_ownfl',TF.own||'');tfDraw();tfPop()});
+ $('#tfnear').addEventListener('change',e=>{TF.near=e.target.checked;lsSet('fm_tfnear',TF.near?'1':'');tfDraw();tfPop()})}
+$('#tfcb')&&$('#tfcb').addEventListener('click',()=>setTimeout(tfCtl,0));
+
+// ---- 6. Pilot reports (turbulence / icing / thunderstorms), via the relay ----
+var REP={on:lsGet('fm_rep','1')==='1',list:[],t:0},grep=document.createElementNS(NS,'g');grep.setAttribute('id','grep');gtf.parentNode.insertBefore(grep,gtf);
+try{const c=JSON.parse(lsGet('fm_rep_cache','null'));if(c&&c.list){REP.list=c.list;REP.t=c.t}}catch(e){}
+function repBox(){let la0=90,la1=-90,lo0=180,lo1=-180;D.prof.forEach(r=>{la0=Math.min(la0,r.la);la1=Math.max(la1,r.la);lo0=Math.min(lo0,r.lo);lo1=Math.max(lo1,r.lo)});return [Math.max(-90,la0-5),Math.max(-180,lo0-6),Math.min(90,la1+5),Math.min(180,lo1+6)].map(v=>v.toFixed(1)).join(',')}
+async function repLoad(){if(!REP.on)return;const b=await tfCfg();if(!b||navigator.onLine===false)return;
+ try{const r=await fetch(`${b}/pirep?bbox=${repBox()}`,{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(!Array.isArray(j.rep))return;REP.list=j.rep;REP.t=Date.now();lsSet('fm_rep_cache',JSON.stringify({list:REP.list,t:REP.t}))}catch(e){}repDraw();repBarTxt()}
+function repSev(x){const s=(x.tb+' '+x.ic).toUpperCase();return /SEV|EXTRM/.test(s)?'sev':/MOD/.test(s)?'mod':'lgt'}
+function repDraw(){grep.innerHTML='';if(!REP.on)return;const k=1/(2*view.s);
+ grep.innerHTML=REP.list.map((x,i)=>{const[px,py]=P(x.lat,x.lon),sv=repSev(x),s=(sv==='sev'?9:sv==='mod'?7:5.5)*k,c=sv==='sev'?'#d6001c':x.ts?'#d6301f':x.ic&&!x.tb?'#2a7de1':'#e08a00';
+  return x.ic&&!x.tb?`<rect class="pir" data-i="${i}" x="${px-s*.7}" y="${py-s*.7}" width="${s*1.4}" height="${s*1.4}" transform="rotate(45 ${px} ${py})" fill="${c}"/>`:`<path class="pir" data-i="${i}" d="M${px},${py-s} L${px+s*.9},${py+s*.6} L${px-s*.9},${py+s*.6}Z" fill="${c}"/>`}).join('')}
+function repShow(i){const x=REP.list[i];if(!x)return;tab='rep';document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected','false'));const age=Math.round((Date.now()/1000-x.t)/60);
+ $('#pane').innerHTML=`<h3>Pilot report · ${esc(x.type||'')}</h3><div class="nm">FL${String(x.fl||0).padStart(3,'0')} · ${new Date(x.t*1000).toISOString().slice(11,16).replace(':','')}Z (${age} min ago)</div>
+ ${x.tb?`<div style="margin-top:6px;color:var(--warn);font-weight:700">Turbulence: ${esc(x.tb)}</div>`:''}${x.ic?`<div style="margin-top:4px;color:#2a7de1;font-weight:700">Icing: ${esc(x.ic)}</div>`:''}${x.ts?'<div style="margin-top:4px;color:var(--bad);font-weight:700">Thunderstorm reported</div>':''}
+ <pre>${esc(x.raw)}</pre><p class="k">From aviationweather.gov (NOAA), last 3 hours. Coverage is best over North America, the North Atlantic and Europe; few reports elsewhere.</p>`;const p=$('#pane');p.scrollTop=0;if(innerWidth<=900)p.scrollIntoView({behavior:'smooth',block:'start'})}
+svg.addEventListener('pointerup',e=>{if(moved)return;const el=document.elementFromPoint(e.clientX,e.clientY);if(el&&el.classList&&el.classList.contains('pir'))repShow(+el.dataset.i)});
+function repBarTxt(){const b=$('#lwbar');if(!b)return;const sp=b.querySelector('span');if(!sp)return;let e=sp.querySelector('.repl');if(!e){sp.insertAdjacentHTML('beforeend','<br><span class="repl" style="font-size:13px"></span>');e=sp.querySelector('.repl')}
+ e.innerHTML=REP.on?`<b>Pilot reports (REP):</b> ${REP.list.length} turbulence/icing/TS reports near the route, last 3 h${REP.t?' · checked '+new Date(REP.t).toISOString().slice(11,16)+'Z':''} · <span style="color:#e08a00">▲</span> turbulence <span style="color:#2a7de1">◆</span> icing, red = severe`:'<b>Pilot reports (REP):</b> off'}
+const repB=zbBtn('repb','REP','Pilot reports: turbulence and icing',()=>{REP.on=!REP.on;lsSet('fm_rep',REP.on?'1':'0');repB.classList.toggle('on',REP.on);repDraw();repBarTxt();if(REP.on)repLoad()});if(repB)repB.classList.toggle('on',REP.on);
+
+// ---- 7. Volcanic ash and tropical cyclone SIGMETs: labelled, with a warning when near the route ----
+function vaNear(s){let best=1e9;for(const r of s._r)for(const p of r)for(let i=0;i<D.prof.length;i+=3){const q=D.prof[i];best=Math.min(best,gc(p.lat,p.lon,q.la,q.lo))}return s._x?0:best}
+function vaMark(){gsg.querySelectorAll('.sgl').forEach(e=>e.remove());const warn=[];
+ SG.forEach(s=>{if(s.hazard!=='VA'&&s.hazard!=='TC')return;const r=s._r[0];let la=0,lo=0;r.forEach(p=>{la+=p.lat;lo+=p.lon});la/=r.length;lo/=r.length;const[x,y]=P(la,lo);
+  const t=document.createElementNS(NS,'text');t.setAttribute('class','sgl');t.setAttribute('x',x);t.setAttribute('y',y);t.setAttribute('text-anchor','middle');t.setAttribute('fill',SGC[s.hazard]);t.textContent=s.hazard==='VA'?'VA':'TC';gsg.appendChild(t);
+  const d=vaNear(s);if(d<400)warn.push({s,d})});
+ const b=$('#lwbar');if(!b||!warn.length)return;const sp=b.querySelector('span');
+ sp.insertAdjacentHTML('beforeend','<br><span style="font-size:13px;color:var(--bad);font-weight:700">⚠ '+warn.map(w=>`${w.s.hazard==='VA'?'Volcanic ash':'Tropical cyclone'} SIGMET (${esc(w.s.firName||w.s.firId||'')}) ${w.d===0?'on your route':Math.round(w.d)+' NM from the route'}`).join(' · ')+' — tap it on the map</span>')}
+function sglScale(){const k=1/(2*view.s);gsg.querySelectorAll('.sgl').forEach(t=>t.setAttribute('font-size',16*k))}
+
+// hooks
+var _xU=update;update=function(){_xU();plBar();if(tab==='div')dvShow()};
+var _xA=apply;apply=function(){_xA();repDraw();sglScale()};
+var _xL=lwLoad;lwLoad=async function(m){await _xL(m);vaMark();sglScale();await repLoad();repBarTxt();if(TF.on)tfCtl()};
+repDraw();

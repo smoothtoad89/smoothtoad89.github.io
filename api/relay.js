@@ -76,7 +76,7 @@ async function addRoutes(ac, la, lo) {
   if (ROUTES.size > 5000) ROUTES.clear();
 }
 
-const KEEP = ['hex','flight','r','t','desc','ownOp','alt_baro','baro_rate','geom_rate','squawk','emergency'];
+const KEEP = ['hex','flight','r','t','desc','ownOp','alt_baro','alt_geom','baro_rate','geom_rate','squawk','emergency'];
 const R1 = (v, n) => v == null ? undefined : Math.round(v * n) / n;
 function slim(ac) {
   return ac.filter(a => a.lat != null && a.lon != null && a.alt_baro !== 'ground' && (a.seen_pos == null || a.seen_pos < 60)).map(a => {
@@ -84,6 +84,21 @@ function slim(ac) {
     o.lat = R1(a.lat, 1e4); o.lon = R1(a.lon, 1e4); o.gs = R1(a.gs, 1); o.track = R1(a.track ?? a.true_heading, 1);
     o.seen_pos = R1(a.seen_pos, 1); return o;
   });
+}
+
+async function pirep(q) {
+  const bb = String(q.bbox || '').split(',').map(Number);
+  if (bb.length !== 4 || bb.some(isNaN)) return { rep: [] };
+  const r = await fetch('https://aviationweather.gov/api/data/pirep?format=json&age=3&bbox=' + bb.join(','), { headers: UA, signal: AbortSignal.timeout(9000) });
+  if (!r.ok) return { rep: [], err: 'HTTP ' + r.status };
+  const a = await r.json(), bad = v => !v || /^(NEG|NONE|SMTH|SMOOTH)/i.test(v);
+  const rep = (Array.isArray(a) ? a : []).map(x => {
+    const tb = bad(x.tbInt1) ? '' : [x.tbInt1, x.tbType1, x.tbFreq1, x.tbBas1 || x.tbTop1 ? `FL${x.tbBas1 ?? '?'}-${x.tbTop1 ?? '?'}` : ''].filter(Boolean).join(' ');
+    const ic = bad(x.icgInt1) ? '' : [x.icgInt1, x.icgType1, x.icgBas1 || x.icgTop1 ? `FL${x.icgBas1 ?? '?'}-${x.icgTop1 ?? '?'}` : ''].filter(Boolean).join(' ');
+    const ts = /\bTS|CB\b/.test(x.wxString || '');
+    return (tb || ic || ts) && x.lat != null ? { lat: x.lat, lon: x.lon, fl: x.fltLvl, t: x.obsTime, type: x.acType, tb, ic, ts, raw: x.rawOb } : null;
+  }).filter(Boolean).slice(0, 400);
+  return { rep };
 }
 
 module.exports = async (req, res) => {
@@ -96,6 +111,7 @@ module.exports = async (req, res) => {
   if (req.method !== 'GET') return res.status(404).end();
   const q = req.query || {};
   if (q.mode === 'wx') return res.status(200).json(await wx(q));
+  if (q.mode === 'pirep') { try { return res.status(200).json(await pirep(q)); } catch (e) { return res.status(200).json({ rep: [], err: String(e.message || e) }); } }
   const la = +q.la, lo = +q.lo, d = Math.min(250, Math.max(1, Math.round(+q.d || 250)));
   if (!(Math.abs(la) <= 90 && Math.abs(lo) <= 180)) return res.status(404).end();
   const errs = [];

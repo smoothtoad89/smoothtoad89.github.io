@@ -14,12 +14,13 @@ function lwNew(a){const t=LW&&LW.taf[a.c];if(!t)return null;const b=lwIss(a.lt||
  return {add,amd:/\b(AMD|COR)\b/.test(t.raw),iss:lwIss(t.raw),was:b}}
 function lwBar(st){let b=$('#lwbar');if(!b){$('#gpsbar').insertAdjacentHTML('beforebegin','<div id="lwbar" class="gpsbar" style="display:flex;justify-content:space-between;align-items:center;gap:8px"></div>');b=$('#lwbar')}
  const old=LW&&(Date.now()-Date.parse(LW.updated.replace('Z',':00Z')))>3*3600e3;
- b.innerHTML=`<span><b>Live weather</b> · ${LW?LW.updated.slice(11,16)+'Z, '+lwAgo():'none saved yet'}${old?' <span style="color:var(--warn)">(old — no connection)</span>':''}${st?' · '+st:''}<br><span style="color:var(--mute);font-size:13px">Latest METAR/TAF (and US D-ATIS) in each field’s view. Verdicts and colours stay as briefed.</span></span><button id="lwr" style="min-height:40px">↻</button>`;
+ b.innerHTML=`<span><b>Live weather</b> · ${LW?'issued data '+LW.updated.slice(11,16)+'Z, '+lwAgo()+(LW.via==='relay'?' (direct from NOAA)':''):'none saved yet'}${window.lwChecked?' · last checked '+window.lwChecked:''}${old?' <span style="color:var(--warn)">(old — no connection)</span>':''}${st?' · '+st:''}<br><span style="color:var(--mute);font-size:13px">Latest METAR/TAF (and US D-ATIS) in each field’s view. Verdicts and colours stay as briefed.</span></span><button id="lwr" style="min-height:40px">↻</button>`;
  $('#lwr').onclick=()=>lwLoad(true)}
 async function lwLoad(manual){lwBar('updating…');let got=null;
  let net=false;for(const u of ['https://raw.githubusercontent.com/smoothtoad89/smoothtoad89.github.io/wx/latest.json','wx/latest.json']){try{const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});net=true;if(r.ok){const j=await r.json();if(j&&j.updated&&(!got||j.updated>got.updated))got=j}}catch(e){}}
  if(got){try{(await caches.open(LWC)).put('wx/latest.json',new Response(JSON.stringify(got),{headers:{'Content-Type':'application/json'}}))}catch(e){}}
  try{got=await lwRelay(got)}catch(e){}
+ window.lwChecked=new Date().toISOString().slice(11,19)+'Z';
  const fresh=!!got;if(!got){try{const m=await (await caches.open(LWC)).match('wx/latest.json');if(m)got=await m.json()}catch(e){}}
  if(got&&got.updated)LW=got;lwBar(fresh?'':(net?'weather file unavailable, showing last saved':'no connection, showing last saved'));update();if(tab==='field')renderField()}
 var _lwRF=renderField;renderField=function(){_lwRF();const a=A[sel];if(!a||!LW)return;const m=LW.metar[a.c],t=LW.taf[a.c],da=LW.datis[a.c];

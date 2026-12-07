@@ -1,0 +1,27 @@
+name: Live weather
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: wx
+  cancel-in-progress: true
+jobs:
+  wx:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch METAR, TAF, US D-ATIS and international SIGMETs
+        run: python3 tools/wx.py out
+      - name: Publish to the wx branch (single commit, no history)
+        run: |
+          cd out
+          git init -q -b wx
+          git add latest.json
+          git -c user.name=flightmaps-wx -c user.email=wx@users.noreply.github.com commit -qm "Live weather $(date -u +%d%H%MZ)"
+          git push -fq "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" wx

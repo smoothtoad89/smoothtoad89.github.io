@@ -17,9 +17,10 @@ function lwBar(st){let b=$('#lwbar');if(!b){$('#gpsbar').insertAdjacentHTML('bef
  b.innerHTML=`<span><b>Live weather</b> · ${LW?LW.updated.slice(11,16)+'Z, '+lwAgo():'none saved yet'}${old?' <span style="color:var(--warn)">(old — no connection)</span>':''}${st?' · '+st:''}<br><span style="color:var(--mute);font-size:13px">Latest METAR/TAF (and US D-ATIS) in each field’s view. Verdicts and colours stay as briefed.</span></span><button id="lwr" style="min-height:40px">↻</button>`;
  $('#lwr').onclick=()=>lwLoad(true)}
 async function lwLoad(manual){lwBar('updating…');let got=null;
- try{const r=await fetch('wx/latest.json?t='+Date.now(),{cache:'no-store'});if(r.ok){const cp=r.clone();got=await r.json();try{(await caches.open(LWC)).put('wx/latest.json',cp)}catch(e){}}}catch(e){}
- if(!got){try{const m=await (await caches.open(LWC)).match('wx/latest.json');if(m)got=await m.json()}catch(e){}}
- if(got&&got.updated)LW=got;lwBar(got?'':'offline, showing last saved');update();if(tab==='field')renderField()}
+ let net=false;for(const u of ['https://raw.githubusercontent.com/smoothtoad89/smoothtoad89.github.io/wx/latest.json','wx/latest.json']){try{const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});net=true;if(r.ok){const j=await r.json();if(j&&j.updated&&(!got||j.updated>got.updated))got=j}}catch(e){}}
+ if(got){try{(await caches.open(LWC)).put('wx/latest.json',new Response(JSON.stringify(got),{headers:{'Content-Type':'application/json'}}))}catch(e){}}
+ const fresh=!!got;if(!got){try{const m=await (await caches.open(LWC)).match('wx/latest.json');if(m)got=await m.json()}catch(e){}}
+ if(got&&got.updated)LW=got;lwBar(fresh?'':(net?'weather file unavailable, showing last saved':'no connection, showing last saved'));update();if(tab==='field')renderField()}
 var _lwRF=renderField;renderField=function(){_lwRF();const a=A[sel];if(!a||!LW)return;const m=LW.metar[a.c],t=LW.taf[a.c],da=LW.datis[a.c];
  let h=`<div class="k" style="margin-top:10px;font-weight:700">Live (fetched ${LW.updated.slice(11,16)}Z, ${lwAgo()})</div>`;
  if(m)h+=`<div class="k">${lwStamp('METAR',m.raw,90)}</div><pre>${lwHl(m.raw)}</pre>`;

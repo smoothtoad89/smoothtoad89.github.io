@@ -57,21 +57,22 @@ async function addRoutes(ac, la, lo) {
     if (c && now - c.t < 3 * 3600e3) { if (c.r) a.route = c.r; continue; }
     want.push(a);
   }
-  if (want.length) {
-    try {
-      const r = await fetch('https://api.adsb.lol/api/0/routeset', { method: 'POST', headers: { ...UA, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ planes: want.slice(0, 150).map(a => ({ callsign: a.flight.trim(), lat: a.lat ?? la, lng: a.lon ?? lo })) }), signal: AbortSignal.timeout(5000) });
-      if (r.ok) {
-        const arr = await r.json();
-        for (const x of (Array.isArray(arr) ? arr : [])) {
-          const cs = String(x.callsign || '').trim().toUpperCase(); if (!cs) continue;
-          const codes = x.airport_codes && x.airport_codes !== 'unknown' && x.plausible !== false && x.plausible !== 0 ? String(x.airport_codes) : '';
-          ROUTES.set(cs, { r: codes, t: now });
-        }
-      } else ROUTES.set('__err', { r: 'adsb.lol HTTP ' + r.status, t: now });
-    } catch (e) { ROUTES.set('__err', { r: 'adsb.lol ' + e.message, t: now }); }
-    for (const a of want) { const c = ROUTES.get(a.flight.trim().toUpperCase()); if (c && c.r) a.route = c.r; }
+  // adsbdb.com callsign database: up to 30 new look-ups per refresh, 6 at a time; results cached for 3 h
+  const todo = want.slice(0, 30);
+  for (let i = 0; i < todo.length; i += 6) {
+    await Promise.all(todo.slice(i, i + 6).map(async a => {
+      const cs = a.flight.trim().toUpperCase();
+      try {
+        const r = await fetch('https://api.adsbdb.com/v0/callsign/' + cs, { headers: UA, signal: AbortSignal.timeout(4000) });
+        if (r.status === 404) { ROUTES.set(cs, { r: '', t: now }); return; }
+        if (!r.ok) return;
+        const f = ((await r.json()).response || {}).flightroute;
+        const o = f && f.origin && f.origin.icao_code, d = f && f.destination && f.destination.icao_code;
+        ROUTES.set(cs, { r: o && d ? o + '-' + d : '', t: now });
+      } catch (e) {}
+    }));
   }
+  for (const a of want) { const c = ROUTES.get(a.flight.trim().toUpperCase()); if (c && c.r) a.route = c.r; }
   if (ROUTES.size > 5000) ROUTES.clear();
 }
 
@@ -89,7 +90,7 @@ module.exports = async (req, res) => {
   if (!(Math.abs(la) <= 90 && Math.abs(lo) <= 180)) return res.status(404).end();
   const errs = [];
   for (const [name, fn] of [['adsb.fi', adsbfi], ['opensky-network.org', opensky]]) {
-    try { const ac = await fn(+la.toFixed(3), +lo.toFixed(3), d); await addRoutes(ac, la, lo); res.setHeader('X-Source', name); const e = ROUTES.get('__err'); return res.status(200).json({ ac, routeErr: e ? e.r : undefined }); }
+    try { const ac = await fn(+la.toFixed(3), +lo.toFixed(3), d); await addRoutes(ac, la, lo); res.setHeader('X-Source', name); return res.status(200).json({ ac }); }
     catch (e) { errs.push(String(e.message || e)); }
   }
   return res.status(502).json({ ac: [], msg: errs.join('; ') });

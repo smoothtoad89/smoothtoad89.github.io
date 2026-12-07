@@ -1,0 +1,5 @@
+<!doctype html><meta charset=utf-8><pre id=o>testing…</pre><script>
+const o=document.getElementById('o');const L=s=>o.textContent+='\n'+s;
+for(const u of['https://opendata.adsb.fi/api/v2/lat/25.25/lon/55.36/dist/50','https://opendata.adsb.fi/api/v3/lat/25.25/lon/55.36/dist/50','https://api.adsb.lol/v2/point/25.25/55.36/50'])
+fetch(u).then(r=>r.text().then(t=>L(u+' -> '+r.status+' '+t.slice(0,80)))).catch(e=>L(u+' -> FAIL '+e));
+</script>

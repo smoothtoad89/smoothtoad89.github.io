@@ -25,7 +25,7 @@ def page(src,date=''):
      "Check: Settings \\u203a Privacy &amp; Security \\u203a Location Services is on, and <i>Safari Websites</i> is set to <i>While Using</i> (and Precise Location on). If you tapped Don\\u2019t Allow earlier: Settings \\u203a Apps \\u203a Safari \\u203a Location \\u203a Allow, then reopen the app. Or press <b>CLK</b> to use the clock.")
     h=h.replace("Open the file in Safari or Chrome.","Open it from the Flight Maps app on the Home Screen.")
     h=h.replace('Time slider and GPS need an app that runs JavaScript, e.g. Documents by Readdle.','Open from the Flight Maps app for the time slider and GPS.')
-    head='<link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Flight Maps"><link rel="apple-touch-icon" href="icon-180.png">'
+    head='<script src="crypto.js"></script><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Flight Maps"><link rel="apple-touch-icon" href="icon-180.png">'
     h=h.replace('<meta charset="utf-8">','<meta charset="utf-8">'+head,1)
     h=h.replace('viewport" content="width=device-width,initial-scale=1"','viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"',1)
     back='<a href="index.html" style="display:inline-block;margin:max(6px,env(safe-area-inset-top)) 0 2px;font:600 16px -apple-system,system-ui,sans-serif;color:#0a6cd6;text-decoration:none">‹ Flights</a>'
@@ -82,6 +82,8 @@ if cmd=='add':
         open(P+'/'+fid+'.pdf','wb').write(open(opt['--pdf'],'rb').read())
         plain[fid]['pdf']=f.replace('.json','p.json');plain[fid]['pdfname']=os.path.basename(opt['--pdf'])
     json.dump(plain,open(P+'/index.json','w'),indent=1,ensure_ascii=False)
+elif cmd=='config':
+    k,v=sys.argv[2],sys.argv[3];c=jload(P+'/config.json',{});c[k]=v;json.dump(c,open(P+'/config.json','w'));print('config',k,'set')
 elif cmd=='device':
     m=re.fullmatch(r'FMKEY1\.([0-9a-f]{8})\.([A-Za-z0-9_-]{300,})',sys.argv[2].strip())
     if not m:sys.exit('bad device code')
@@ -99,5 +101,9 @@ for fid,v in plain.items():
         json.dump({"body":seal(open(P+'/'+fid+'.pdf','rb').read())},open(R+'/'+v['pdf'],'w'));mj['pdf']=v['pdf'];mj['pdfname']=v.get('pdfname','Briefing.pdf');extra.append(v['pdf'])
     json.dump(mj,open(R+'/'+v['file'],'w'))
     items.append({"file":v['file'],"extra":extra,"meta":seal(json.dumps(v['meta'],ensure_ascii=False).encode())})
-json.dump({"updated":datetime.datetime.now(datetime.UTC).strftime('%Y-%m-%dT%H:%MZ'),"items":items},open(R+'/flights.json','w'),indent=1)
+out={"updated":datetime.datetime.now(datetime.UTC).strftime('%Y-%m-%dT%H:%MZ'),"items":items}
+cfgp=P+'/config.json'
+if os.path.exists(cfgp):out['cfg']=seal(open(cfgp,'rb').read())
+elif fl.get('cfg'):out['cfg']=fl['cfg']
+json.dump(out,open(R+'/flights.json','w'),indent=1)
 print('flights:',len(items),'devices:',len(devs['devices']))

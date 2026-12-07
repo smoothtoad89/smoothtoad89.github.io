@@ -11,3 +11,8 @@ Used by Claude after each Emirates flight briefing. Nothing here is secret; flig
 
 `live_wx.js` is injected into every map page (live weather, new-TAF flags, SIGMET layer, NOTAM-area taps).
 `world_path.txt` is the world coastline/border path (Natural Earth 1:110m via world-atlas, public domain), rebuilt by `world_land.py countries-110m.json`.
+
+## Rebuilding after app changes
+`build_app.py add` keeps a copy of each flight's source map (`<fid>.src.html` in the plaintext folder).
+`build_app.py rebuild` re-wraps every flight from that source, so changes to `live_wx.js` or the page wrapper reach existing flights.
+Flights added before this change have no source copy: re-run `add` for them with a map built by `make_map.py` (brief and PDF are kept).

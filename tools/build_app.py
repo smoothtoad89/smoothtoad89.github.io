@@ -3,7 +3,7 @@
   python3 build_app.py device <FMKEY1.id.n code from the app>
 Plaintext is kept only in /home/claude/flightmaps_plain (never in the repo). Every run re-encrypts
 the flights held there for all devices in devices.json; other entries in flights.json are left as they are."""
-import sys,os,json,re,base64,secrets,datetime,hashlib
+import shutil,sys,os,json,re,base64,secrets,datetime,hashlib
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.asymmetric import rsa,padding
 from cryptography.hazmat.primitives import hashes
@@ -73,8 +73,13 @@ plain=jload(P+'/index.json',{})
 if cmd=='add':
     src,fid,title,date,route,times=sys.argv[2:8]
     f=plain.get(fid,{}).get('file') or 'f/%s.json'%secrets.token_hex(8)
+    shutil.copyfile(src,P+'/'+fid+'.src.html')
     open(P+'/'+fid+'.html','w',encoding='utf-8').write(page(src,date))
+    old=plain.get(fid,{})
     plain[fid]={"file":f,"meta":{"title":title,"date":date,"route":route,"times":times}}
+    for k in ('brief','pdf','pdfname'):
+        if k in old:plain[fid][k]=old[k]
+    if old.get('meta',{}).get('brief'):plain[fid]['meta']['brief']=True
     if '--brief' in opt:
         open(P+'/'+fid+'.brief.html','w',encoding='utf-8').write(brief_page(opt['--brief'],opt.get('--chart')))
         plain[fid]['brief']=f.replace('.json','b.json');plain[fid]['meta']['brief']=True
@@ -82,6 +87,12 @@ if cmd=='add':
         open(P+'/'+fid+'.pdf','wb').write(open(opt['--pdf'],'rb').read())
         plain[fid]['pdf']=f.replace('.json','p.json');plain[fid]['pdfname']=os.path.basename(opt['--pdf'])
     json.dump(plain,open(P+'/index.json','w'),indent=1,ensure_ascii=False)
+elif cmd=='rebuild':
+    # re-run page() so changes to live_wx.js / the page wrapper reach every flight held in plaintext
+    for fid,v in plain.items():
+        s=P+'/'+fid+'.src.html'
+        if os.path.exists(s):open(P+'/'+fid+'.html','w',encoding='utf-8').write(page(s,v['meta'].get('date','')))
+        else:print('no source map kept for',fid,'- re-run add to update its map code')
 elif cmd=='config':
     k,v=sys.argv[2],sys.argv[3];c=jload(P+'/config.json',{});c[k]=v;json.dump(c,open(P+'/config.json','w'));print('config',k,'set')
 elif cmd=='device':

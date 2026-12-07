@@ -1,5 +1,5 @@
 // Flight Maps service worker: network first (new flights and fixes arrive when online), cache fallback (offline in flight).
-const C='flightmaps-v2';
+const C='flightmaps-v3';
 const CORE=['./','index.html','flight.html','crypto.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','flights.json'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!==C).map(n=>caches.delete(n)))).then(()=>self.clients.claim()))});
@@ -7,5 +7,5 @@ const timeout=ms=>new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),
 self.addEventListener('fetch',e=>{const r=e.request;const u=new URL(r.url);
  if(r.method!=='GET'||u.origin!==location.origin)return;
  e.respondWith((async()=>{const c=await caches.open(C);
-  try{const res=await Promise.race([fetch(r,{cache:'no-cache'}),timeout(6000)]);if(res&&res.ok)c.put(r,res.clone());return res}
+  try{const res=await Promise.race([(r.mode==='navigate'?fetch(r):fetch(r,{cache:'no-cache'})),timeout(6000)]);if(res&&res.ok)c.put(r,res.clone());return res}
   catch(err){const m=await c.match(r,{ignoreSearch:!u.pathname.endsWith('flight.html')})||await c.match(r,{ignoreSearch:true});if(m)return m;if(r.mode==='navigate'){const i=await c.match('index.html');if(i)return i}throw err}})())});

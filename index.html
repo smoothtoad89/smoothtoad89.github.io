@@ -30,11 +30,11 @@ h2{font-size:15px;color:var(--mute);text-transform:uppercase;letter-spacing:.04e
 <li>Distances are estimates (±5 NM) for planning awareness, not for operational use.</li></ul>
 </div>
 <script src="crypto.js"></script><script>
-const C='flightmaps-v2',$=s=>document.querySelector(s);let K=null;
+const C='flightmaps-v3',$=s=>document.querySelector(s);let K=null;
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c])}
-async function cacheAll(items){if(!('caches' in window))return;const c=await caches.open(C);for(const it of items){try{if(await c.match(it.file))continue;const r=await fetch(it.file,{cache:'no-cache'});if(r.ok)await c.put(it.file,r)}catch(e){}}}
+async function cacheAll(items){if(!('caches' in window))return;const c=await caches.open(C);for(const it of items){try{if(await c.match(it.file))continue;const r=await fetch(it.file+'?t='+Date.now(),{cache:'no-store'});if(r.ok)await c.put(it.file,r)}catch(e){}}}
 async function saved(it){if(!('caches' in window))return false;const c=await caches.open(C);return !!(await c.match(it.file))}
-function setup(n){const b=$('#setup');b.hidden=false;b.innerHTML=`<b>Set up this device</b><p style="margin:6px 0">Flights are encrypted so only your devices can read them. ${n?'This device can’t open '+n+' flight'+(n>1?'s':'')+' yet. ':''}Copy this device code and send it to Claude in the chat. It’s a public key: safe to share, and it can only lock flights for this device, never unlock them.</p><textarea id="code" readonly style="width:100%;height:70px;font:12px ui-monospace,Menlo,monospace">${FM.code(K)}</textarea><button id="cp">Copy device code</button> <small style="color:var(--mute)">Device ${K.id}</small><p style="margin:6px 0;font-size:13px;color:var(--mute)">Do this in the Home Screen app, not in a Safari tab: they keep separate keys.</p>`;
+function setup(n){const b=$('#setup');b.hidden=false;b.innerHTML=`<b>Set up this device</b><p style="margin:6px 0">Flights are encrypted so only your devices can read them. ${n?'This device can’t open '+n+' flight'+(n>1?'s':'')+' yet. ':''}Copy this device code and send it to Claude in the chat. It’s a public key: safe to share, and it can only lock flights for this device, never unlock them.</p><textarea id="code" readonly style="width:100%;height:70px;font:12px ui-monospace,Menlo,monospace">${FM.code(K)}</textarea><button id="cp">Copy device code</button> <small style="color:var(--mute)">This device: <b>${K.id}</b>. Already sent a code? If Claude unlocked a different number, this app made a new key — send this one.</small><p style="margin:6px 0;font-size:13px;color:var(--mute)">Do this in the Home Screen app, not in a Safari tab: they keep separate keys.</p>`;
  $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(FM.code(K));$('#cp').textContent='Copied ✓'}catch(e){$('#code').select()}}}
 async function render(list,online,upd){const today=new Date().toISOString().slice(0,10);const up=[],old=[];let locked=0;const rows=[];
  for(const it of list){let m=null;try{const t=await FM.open(K,it.meta);if(t)m=JSON.parse(t)}catch(e){}if(!m){locked++;continue}rows.push([m,it])}
@@ -44,10 +44,10 @@ async function render(list,online,upd){const today=new Date().toISOString().slic
  if(locked||!rows.length)setup(locked);else $('#setup').hidden=true;
  $('#st').textContent=(online?'Up to date':'Offline — showing saved flights')+(upd?' · list updated '+upd.replace('T',' '):'')}
 async function load(){$('#st').textContent='Checking for updates…';let data=null,online=false;
- try{const r=await fetch('flights.json',{cache:'no-cache'});if(r.ok){data=await r.json();online=navigator.onLine!==false}}catch(e){}
+ try{const r=await fetch('flights.json?t='+Date.now(),{cache:'no-store'});if(r.ok){const cp=r.clone();data=await r.json();online=true;try{(await caches.open(C)).put('flights.json',cp)}catch(e){}}}catch(e){}
  if(!data){try{const c=await caches.open(C);const m=await c.match('flights.json');if(m)data=await m.json()}catch(e){}}
  if(!data){$('#st').textContent='No flights saved yet. Open once with a connection.';return}
- await render(data.items,online,data.updated);if(online){await cacheAll(data.items);await render(data.items,true,data.updated)}}
+ try{await render(data.items,online,data.updated)}catch(e){$('#st').textContent='Error: '+(e.message||e)}if(online){await cacheAll(data.items);await render(data.items,true,data.updated)}}
 $('#up').addEventListener('click',async()=>{if('serviceWorker' in navigator){const r=await navigator.serviceWorker.getRegistration();if(r)r.update().catch(()=>{})}load()});
 (async()=>{try{K=await FM.key()}catch(e){$('#st').textContent='This browser cannot store a device key: '+e.message;return}
  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});load()})();

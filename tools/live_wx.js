@@ -86,3 +86,32 @@ function satTimes(){if(!LW||!LW.sat||!LW.sat.times)return'';const t=LW.sat.times
  b.addEventListener('click',()=>{SAT.on=!SAT.on;b.classList.toggle('on',SAT.on);satDraw()});
  const s=document.createElement('style');s.textContent='#satb.on{background:#0a84ff;color:#fff;border-color:#0a84ff}';document.head.appendChild(s)})();
 var _satL=lwLoad;lwLoad=async function(m){await _satL(m);await satLoad();const b=$('#lwbar');if(b&&LW&&LW.sat){const sp=b.querySelector('span');sp.insertAdjacentHTML('beforeend',`<br><span style="font-size:13px"><b>Satellite (SAT):</b> ${satTimes()} · cloud tops colder than −33 °C: <span style="color:#0050ff">■</span> −35 <span style="color:#00ffff">■</span> −45 <span style="color:#ffff00">■</span> −55 <span style="color:#ff2000">■</span> −65 <span style="color:#780000">■</span> −73 °C. Red/dark red: very cold tops, deep convection (CB) likely. Covers 70°W–110°E</span>`)}};
+// ---- Traffic (ADS-B) via the Cloudflare relay in config.json ----
+var TF={on:false,base:'',ac:[],t:0,src:'',err:'',timer:null},gtf=document.createElementNS(NS,'g');gtf.setAttribute('id','gtf');gac.parentNode.insertBefore(gtf,gac);
+async function tfCfg(){if(TF.base)return TF.base;try{const r=await fetch('config.json?t='+Date.now(),{cache:'no-store'});if(r.ok){const j=await r.json();TF.base=(j.traffic||'').replace(/\/$/,'')}}catch(e){}return TF.base}
+function tfCentre(){if(gOn&&G)return{la:G.la,lo:G.lo};const c=cur();return{la:c.la,lo:c.lo}}
+async function tfLoad(){if(!TF.on)return;const b=await tfCfg();if(!b){TF.err='traffic relay not set up yet';tfBar();return}
+ const c=tfCentre();try{const r=await fetch(`${b}/v2/lat/${c.la.toFixed(3)}/lon/${c.lo.toFixed(3)}/dist/250`,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();
+  TF.ac=(j.ac||j.aircraft||[]).filter(a=>a.lat!=null&&a.lon!=null&&a.alt_baro!=='ground'&&(a.seen_pos==null||a.seen_pos<60));TF.t=Date.now();TF.src=r.headers.get('X-Source')||'';TF.err=''}
+ catch(e){TF.err=navigator.onLine===false?'no connection':'traffic unavailable ('+(e.message||e)+')';if(Date.now()-TF.t>120e3)TF.ac=[]}
+ tfDraw();tfBar()}
+function tfCol(a){const f=typeof a.alt_baro==='number'?a.alt_baro:0;return f>=29000?'#0b3d91':f>=10000?'#1f7ae0':'#7aa7d9'}
+function tfDraw(){gtf.innerHTML='';if(!TF.on||!TF.ac.length)return;const k=1/(2*view.s),s=7*k;
+ gtf.innerHTML=TF.ac.map((a,i)=>{const[x,y]=P(a.lat,a.lon),tr=a.track||a.true_heading||0,f=typeof a.alt_baro==='number'?a.alt_baro:null,vr=a.baro_rate||a.geom_rate||0;
+  const fl=f==null?'':'F'+String(Math.round(f/100)).padStart(3,'0')+(vr>500?'↑':vr<-500?'↓':'');const cs=(a.flight||a.r||'').trim();
+  return `<g class="tfc" data-i="${i}" transform="translate(${x} ${y})"><path d="M0,${-s} L${s*.6},${s*.7} L0,${s*.35} L${-s*.6},${s*.7}Z" transform="rotate(${tr})" fill="${tfCol(a)}" stroke="#fff" stroke-width="${.8*k}"/>${view.s>=1.5?`<text x="${s*1.1}" y="${s*.4}" font-size="${10*k}" class="tft">${esc(cs)} ${fl}</text>`:''}</g>`}).join('')}
+function tfBar(){const b=$('#lwbar');if(!b)return;const sp=b.querySelector('span');if(!sp)return;let e=sp.querySelector('.tfl');if(!e){sp.insertAdjacentHTML('beforeend','<br><span class="tfl" style="font-size:13px"></span>');e=sp.querySelector('.tfl')}
+ e.innerHTML=TF.on?`<b>Traffic (TFC):</b> ${TF.err?`<span style="color:var(--warn)">${esc(TF.err)}</span>`:`${TF.ac.length} aircraft within 250 NM of ${gOn&&G?'your GPS position':'the planned position'} · ${new Date(TF.t).toISOString().slice(11,19)}Z`} · data © adsb.lol / adsb.fi contributors (ODbL), awareness only`:'<b>Traffic (TFC):</b> off'}
+function tfShow(i){const a=TF.ac[i];if(!a)return;tab='tfc';document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected','false'));
+ const f=typeof a.alt_baro==='number'?a.alt_baro:null,age=Math.round((Date.now()-TF.t)/1000+(a.seen_pos||0));
+ $('#pane').innerHTML=`<h3>${esc((a.flight||'').trim()||a.hex)} ${a.t?'· '+esc(a.t):''}</h3><div>${esc(a.r||'')} ${a.desc?'· '+esc(a.desc):''}</div>
+ <div class="k" style="margin-top:6px">Level</div><div class="nm">${f==null?'?':'FL'+String(Math.round(f/100)).padStart(3,'0')} ${a.baro_rate?`(${a.baro_rate>0?'+':''}${a.baro_rate} fpm)`:''}</div>
+ <div class="k">Ground speed / track</div><div class="nm">${a.gs!=null?Math.round(a.gs)+' kt':'?'} / ${a.track!=null?Math.round(a.track)+'°':'?'}</div>
+ <div class="k">Squawk</div><div class="nm">${esc(a.squawk||'?')}${a.emergency&&a.emergency!=='none'?` <b style="color:var(--bad)">${esc(a.emergency)}</b>`:''}</div>
+ <p class="k">Position about ${age} s old. ADS-B from volunteer receivers: gaps over sea, desert and some countries. Awareness only — not for separation.</p>`}
+svg.addEventListener('pointerup',e=>{if(moved)return;const el=document.elementFromPoint(e.clientX,e.clientY);const g=el&&el.closest&&el.closest('.tfc');if(g)tfShow(+g.dataset.i)});
+var _tfA=apply;apply=function(){_tfA();tfDraw()};
+(function(){const zb=document.querySelector('.zb');if(!zb)return;const b=document.createElement('button');b.id='tfcb';b.textContent='TFC';b.title='Live traffic (ADS-B, needs a connection)';b.style.cssText='font-size:11px;font-weight:700';zb.insertBefore(b,$('#zf'));
+ b.addEventListener('click',()=>{TF.on=!TF.on;b.classList.toggle('on',TF.on);clearInterval(TF.timer);if(TF.on){tfLoad();TF.timer=setInterval(()=>{if(!document.hidden)tfLoad()},30000)}else{tfDraw();tfBar()}});
+ const s=document.createElement('style');s.textContent='#tfcb.on{background:#0a84ff;color:#fff;border-color:#0a84ff}.tfc{cursor:pointer}.tft{font-family:ui-monospace,Menlo,monospace;fill:#0b3d91;paint-order:stroke;stroke:#fff;stroke-width:3px;vector-effect:non-scaling-stroke}';document.head.appendChild(s)})();
+var _tfL=lwLoad;lwLoad=async function(m){await _tfL(m);tfBar()};

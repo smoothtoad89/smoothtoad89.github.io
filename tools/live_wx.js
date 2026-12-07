@@ -98,25 +98,34 @@ async function tfLoad(){if(!TF.on)return;const b=await tfCfg();if(!b){TF.err='tr
  const c=tfCentre();try{const r=await fetch(`${b}/v2/lat/${c.la.toFixed(3)}/lon/${c.lo.toFixed(3)}/dist/250`,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();
   TF.ac=(j.ac||j.aircraft||[]).filter(a=>a.lat!=null&&a.lon!=null&&a.alt_baro!=='ground'&&(a.seen_pos==null||a.seen_pos<60));TF.t=Date.now();TF.src=r.headers.get('X-Source')||'';TF.err=''}
  catch(e){TF.err=navigator.onLine===false?'no connection':'traffic unavailable ('+(e.message||e)+')';if(Date.now()-TF.t>120e3)TF.ac=[]}
- tfDraw();tfBar()}
+ tfDraw();tfBar();tfPop()}
 function tfCol(a){const f=typeof a.alt_baro==='number'?a.alt_baro:0;return f>=29000?'#0b3d91':f>=10000?'#1f7ae0':'#7aa7d9'}
 function tfDraw(){gtf.innerHTML='';if(!TF.on||!TF.ac.length)return;const k=1/(2*view.s),s=7*k;
  gtf.innerHTML=TF.ac.map((a,i)=>{const[x,y]=P(a.lat,a.lon),tr=a.track||a.true_heading||0,f=typeof a.alt_baro==='number'?a.alt_baro:null,vr=a.baro_rate||a.geom_rate||0;
   const fl=f==null?'':'F'+String(Math.round(f/100)).padStart(3,'0')+(vr>500?'↑':vr<-500?'↓':'');const cs=(a.flight||a.r||'').trim();
-  return `<g class="tfc" data-i="${i}" transform="translate(${x} ${y})"><path d="M0,${-s} L${s*.6},${s*.7} L0,${s*.35} L${-s*.6},${s*.7}Z" transform="rotate(${tr})" fill="${tfCol(a)}" stroke="#fff" stroke-width="${.8*k}"/>${`<text x="${s*1.1}" y="${s*.4}" font-size="${10*k}" class="tft">${esc(cs)}${a.route?' '+esc(a.route.replace(/-/g,'→')):''} ${fl}${a.gs!=null?' '+Math.round(a.gs)+'kt':''}</text>`}</g>`}).join('')}
+  return `<g class="tfc" data-i="${i}" data-hex="${esc(a.hex)}" transform="translate(${x} ${y})"><path d="M0,${-s} L${s*.6},${s*.7} L0,${s*.35} L${-s*.6},${s*.7}Z" transform="rotate(${tr})" fill="${tfCol(a)}" stroke="#fff" stroke-width="${.8*k}"/><text x="${s*1.1}" y="${s*.4}" font-size="${10*k}" class="tft">${esc(cs||a.hex)}</text></g>`}).join('')}
 function tfBar(){const b=$('#lwbar');if(!b)return;const sp=b.querySelector('span');if(!sp)return;let e=sp.querySelector('.tfl');if(!e){sp.insertAdjacentHTML('beforeend','<br><span class="tfl" style="font-size:13px"></span>');e=sp.querySelector('.tfl')}
  e.innerHTML=TF.on?`<b>Traffic (TFC):</b> ${TF.err?`<span style="color:var(--warn)">${esc(TF.err)}</span>`:`${TF.ac.length} aircraft within 250 NM of ${gOn&&G?'your GPS position':'the planned position'} · ${new Date(TF.t).toISOString().slice(11,19)}Z`} · data: ${TF.src&&TF.src.includes('opensky')?'The OpenSky Network (opensky-network.org)':TF.src==='adsb.fi'?'adsb.fi community feed (personal, non-commercial use)':esc(TF.src||'ADS-B network')}, awareness only`:'<b>Traffic (TFC):</b> off'}
-function tfShow(i){const a=TF.ac[i];if(!a)return;tab='tfc';document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected','false'));
- const f=typeof a.alt_baro==='number'?a.alt_baro:null,age=Math.round((Date.now()-TF.t)/1000+(a.seen_pos||0));
- $('#pane').innerHTML=`<h3>${esc((a.flight||'').trim()||a.hex)} ${a.t?'· '+esc(a.t):''}</h3><div>${esc(a.r||'')} ${a.desc?'· '+esc(a.desc):''}</div>${a.route?`<div class="nm" style="margin-top:4px">${esc(a.route.replace(/-/g,' → '))} <span class="k">(scheduled route from adsbdb.com, may be wrong)</span></div>`:''}
- <div class="k" style="margin-top:6px">Level</div><div class="nm">${f==null?'?':'FL'+String(Math.round(f/100)).padStart(3,'0')} ${a.baro_rate?`(${a.baro_rate>0?'+':''}${a.baro_rate} fpm)`:''}</div>
- <div class="k">Ground speed / track</div><div class="nm">${a.gs!=null?Math.round(a.gs)+' kt':'?'} / ${a.track!=null?Math.round(a.track)+'°':'?'}</div>
- <div class="k">Squawk</div><div class="nm">${esc(a.squawk||'?')}${a.emergency&&a.emergency!=='none'?` <b style="color:var(--bad)">${esc(a.emergency)}</b>`:''}</div>
- <p class="k">Position about ${age} s old. ADS-B from volunteer receivers: gaps over sea, desert and some countries. Awareness only — not for separation.</p>`}
-svg.addEventListener('pointerup',e=>{if(moved)return;const el=document.elementFromPoint(e.clientX,e.clientY);const g=el&&el.closest&&el.closest('.tfc');if(g)tfShow(+g.dataset.i)});
-var _tfA=apply;apply=function(){_tfA();tfDraw()};
+function tfShow(i){const a=TF.ac[i];if(!a)return;TF.sel=a.hex;tfPop()}
+function tfPop(){let p=$('#tfpop');if(!TF.sel||!TF.on){if(p)p.remove();return}
+ const a=TF.ac.find(x=>x.hex===TF.sel),g=gtf.querySelector(`.tfc[data-hex="${CSS.escape(TF.sel)}"]`),w=$('#mapw');
+ if(!p){p=document.createElement('div');p.id='tfpop';p.style.cssText='position:absolute;z-index:5;background:var(--card,#fff);border:1px solid var(--line,#ccc);border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.25);padding:8px 10px;font-size:13px;line-height:1.35;max-width:240px;pointer-events:auto';
+  p.addEventListener('pointerdown',e=>e.stopPropagation());p.addEventListener('pointerup',e=>e.stopPropagation());w.appendChild(p)}
+ if(!a||!g){p.innerHTML=`<b>${esc(TF.sel)}</b> — no longer received <a href="#" id="tfx" style="float:right;text-decoration:none">✕</a>`}
+ else{const f=typeof a.alt_baro==='number'?a.alt_baro:null,vr=a.baro_rate??a.geom_rate,age=Math.round((Date.now()-TF.t)/1000+(a.seen_pos||0));
+  p.innerHTML=`<a href="#" id="tfx" style="float:right;text-decoration:none;font-size:15px;margin-left:8px">✕</a><b style="font-size:15px">${esc((a.flight||'').trim()||a.hex)}</b>${a.t?' · '+esc(a.t):''}
+  ${a.route?`<div><b>${esc(a.route.replace(/-/g,' → '))}</b></div>`:''}<div class="k">${esc(a.r||'')}${a.desc?' · '+esc(a.desc):''}</div>
+  <div>${f==null?'Level ?':'FL'+String(Math.round(f/100)).padStart(3,'0')}${vr&&Math.abs(vr)>100?` · ${vr>0?'+':''}${vr} fpm`:''}</div>
+  <div>GS ${a.gs!=null?Math.round(a.gs)+' kt':'?'} · track ${a.track!=null?Math.round(a.track)+'°':'?'}</div>
+  <div>Squawk ${esc(a.squawk||'?')}${a.emergency?` <b style="color:var(--bad)">${esc(a.emergency)}</b>`:''}</div>
+  <div class="k" style="font-size:11px;margin-top:3px">Position ${age} s old${a.route?' · route from adsbdb.com, may be wrong':''} · awareness only</div>`;
+  const r=g.getBoundingClientRect(),W=w.getBoundingClientRect();let x=r.left-W.left+r.width/2+12,y=r.top-W.top+r.height/2+12;
+  if(x+p.offsetWidth>W.width-4)x=Math.max(4,r.left-W.left-p.offsetWidth-8);if(y+p.offsetHeight>W.height-4)y=Math.max(4,r.top-W.top-p.offsetHeight-8);p.style.left=x+'px';p.style.top=y+'px'}
+ p.querySelector('#tfx').onclick=e=>{e.preventDefault();TF.sel=null;tfPop()}}
+svg.addEventListener('pointerup',e=>{if(moved)return;const el=document.elementFromPoint(e.clientX,e.clientY);const g=el&&el.closest&&el.closest('.tfc');if(g)tfShow(+g.dataset.i);else if(TF.sel){TF.sel=null;tfPop()}});
+var _tfA=apply;apply=function(){_tfA();tfDraw();tfPop()};
 (function(){const zb=document.querySelector('.zb');if(!zb)return;const b=document.createElement('button');b.id='tfcb';b.textContent='TFC';b.title='Live traffic (ADS-B, needs a connection)';b.style.cssText='font-size:11px;font-weight:700';zb.insertBefore(b,$('#zf'));
- b.addEventListener('click',()=>{TF.on=!TF.on;b.classList.toggle('on',TF.on);clearInterval(TF.timer);if(TF.on){tfLoad();TF.timer=setInterval(()=>{if(!document.hidden)tfLoad()},10000)}else{tfDraw();tfBar()}});
+ b.addEventListener('click',()=>{TF.on=!TF.on;b.classList.toggle('on',TF.on);clearInterval(TF.timer);if(TF.on){tfLoad();TF.timer=setInterval(()=>{if(!document.hidden)tfLoad()},10000)}else{tfDraw();tfBar();tfPop()}});
  const s=document.createElement('style');s.textContent='#tfcb.on{background:#0a84ff;color:#fff;border-color:#0a84ff}.tfc{cursor:pointer}.tft{font-family:ui-monospace,Menlo,monospace;fill:#0b3d91;paint-order:stroke;stroke:#fff;stroke-width:3px;vector-effect:non-scaling-stroke}';document.head.appendChild(s)})();
 var _tfL=lwLoad;lwLoad=async function(m){await _tfL(m);tfBar()};
 

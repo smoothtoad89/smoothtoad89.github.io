@@ -54,7 +54,7 @@ async function addRoutes(ac, la, lo) {
     const cs = (a.flight || '').trim().toUpperCase();
     if (!/^[A-Z]{3}[0-9][0-9A-Z]{0,4}$/.test(cs)) continue;
     const c = ROUTES.get(cs);
-    if (c && now - c.t < 3 * 3600e3) { if (c.r) a.route = c.r; if (c.al) a.airline = c.al; continue; }
+    if (c && now - c.t < 3 * 3600e3) { if (c.r) a.route = c.r; if (c.al) a.airline = c.al; if (c.n) a.rnames = c.n; continue; }
     want.push(a);
   }
   // adsbdb.com callsign database: up to 30 new look-ups per refresh, 6 at a time; results cached for 3 h
@@ -68,11 +68,11 @@ async function addRoutes(ac, la, lo) {
         if (!r.ok) return;
         const f = ((await r.json()).response || {}).flightroute;
         const o = f && f.origin && f.origin.icao_code, d = f && f.destination && f.destination.icao_code;
-        ROUTES.set(cs, { r: o && d ? o + '-' + d : '', al: f && f.airline && f.airline.name || '', t: now });
+        ROUTES.set(cs, { r: o && d ? o + '-' + d : '', al: f && f.airline && f.airline.name || '', n: o && d ? [f.origin.name || '', f.destination.name || ''] : null, t: now });
       } catch (e) {}
     }));
   }
-  for (const a of want) { const c = ROUTES.get(a.flight.trim().toUpperCase()); if (c && c.r) a.route = c.r; if (c && c.al) a.airline = c.al; }
+  for (const a of want) { const c = ROUTES.get(a.flight.trim().toUpperCase()); if (c && c.r) a.route = c.r; if (c && c.al) a.airline = c.al; if (c && c.n) a.rnames = c.n; }
   if (ROUTES.size > 5000) ROUTES.clear();
 }
 

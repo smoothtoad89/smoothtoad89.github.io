@@ -1,0 +1,103 @@
+"""Flight Maps (encrypted home-screen app) builder.
+  python3 build_app.py add <offline_map.html> <fid> <title> <YYYY-MM-DD> <route> <times>
+  python3 build_app.py device <FMKEY1.id.n code from the app>
+Plaintext is kept only in /home/claude/flightmaps_plain (never in the repo). Every run re-encrypts
+the flights held there for all devices in devices.json; other entries in flights.json are left as they are."""
+import sys,os,json,re,base64,secrets,datetime,hashlib
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.asymmetric import rsa,padding
+from cryptography.hazmat.primitives import hashes
+T=os.path.dirname(os.path.abspath(__file__));R=os.path.dirname(T);P=os.environ.get('FM_PLAIN','/home/claude/flightmaps_plain')
+os.makedirs(P,exist_ok=True);os.makedirs(R+'/f',exist_ok=True)
+b64=lambda b:base64.urlsafe_b64encode(b).rstrip(b'=').decode()
+ub64=lambda s:base64.urlsafe_b64decode(s+'='*(-len(s)%4))
+def jload(p,d):return json.load(open(p)) if os.path.exists(p) else d
+devs=jload(R+'/devices.json',{"devices":{}})
+def seal(data):
+    k=AESGCM.generate_key(256);iv=secrets.token_bytes(12);ct=AESGCM(k).encrypt(iv,data,None);keys={}
+    for i,n in devs['devices'].items():
+        pub=rsa.RSAPublicNumbers(65537,int.from_bytes(ub64(n),'big')).public_key()
+        keys[i]=b64(pub.encrypt(k,padding.OAEP(mgf=padding.MGF1(hashes.SHA256()),algorithm=hashes.SHA256(),label=None)))
+    return {"iv":b64(iv),"ct":b64(ct),"keys":keys}
+def page(src,date=''):
+    h=open(src,encoding='utf-8').read()
+    h=h.replace("Check: Settings \\u203a Privacy &amp; Security \\u203a Location Services is on, and the app you opened this in (e.g. Documents) is set to <i>While Using</i>. If the app is not in that list, it cannot give this page a position \\u2014 press <b>CLK</b> instead.",
+     "Check: Settings \\u203a Privacy &amp; Security \\u203a Location Services is on, and <i>Safari Websites</i> is set to <i>While Using</i> (and Precise Location on). If you tapped Don\\u2019t Allow earlier: Settings \\u203a Apps \\u203a Safari \\u203a Location \\u203a Allow, then reopen the app. Or press <b>CLK</b> to use the clock.")
+    h=h.replace("Open the file in Safari or Chrome.","Open it from the Flight Maps app on the Home Screen.")
+    h=h.replace('Time slider and GPS need an app that runs JavaScript, e.g. Documents by Readdle.','Open from the Flight Maps app for the time slider and GPS.')
+    head='<link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Flight Maps"><link rel="apple-touch-icon" href="icon-180.png">'
+    h=h.replace('<meta charset="utf-8">','<meta charset="utf-8">'+head,1)
+    h=h.replace('viewport" content="width=device-width,initial-scale=1"','viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"',1)
+    back='<a href="index.html" style="display:inline-block;margin:max(6px,env(safe-area-inset-top)) 0 2px;font:600 16px -apple-system,system-ui,sans-serif;color:#0a6cd6;text-decoration:none">‹ Flights</a>'
+    tob='<a id="tobrief" style="display:none;margin:max(6px,env(safe-area-inset-top)) 0 2px 18px;font:600 16px -apple-system,system-ui,sans-serif;color:#0a6cd6;text-decoration:none">Briefing \u203a</a>'
+    h=re.sub(r'<h1>',back+tob+'<h1>',h,count=1)
+    h=h.replace('</body>','<script>(function(){if(document.documentElement.dataset.brief){var a=document.getElementById("tobrief");a.href="flight.html"+location.search.replace(/&v=\\w+/,"")+"&v=brief";a.style.display="inline-block"}})();</script></body>',1)
+    mk="update();setTab('near');\n}"
+    assert h.count(mk)==1
+    h=h.replace(mk,"update();setTab('near');\n"+open(os.path.join(T,'live_wx.js')).read()+"\n}",1)
+    W=open(os.path.join(T,'world_path.txt')).read()
+    h,n1=re.subn(r'var LAND="[^"]*";',lambda m:'var LAND="'+W+'";',h,count=1)
+    h=re.sub(r'(<path class="land" d=")[^"]*"',lambda m:m.group(1)+W+'"',h,count=1)
+    h=h.replace("for(let lo=-20;lo<=70;lo+=10){const[a]=P(0,lo);grat+=`M${a} ${-600}V${-100}`}for(let la=10;la<=60;la+=10){const[,b]=P(la,0);grat+=`M${P(0,-20)[0]} ${b}H${P(0,70)[0]}`}",
+      "for(let lo=-180;lo<=180;lo+=10){const[a]=P(0,lo);grat+=`M${a} ${-800}V${600}`}for(let la=-60;la<=80;la+=10){const[,b]=P(la,0);grat+=`M${P(0,-180)[0]} ${b}H${P(0,180)[0]}`}")
+    h=h.replace('Math.max(.6,','Math.max(.2,')
+    assert n1==1
+    if date:h=h.replace('<html','<html data-fdate="%s"'%date,1)
+    return h.replace('</body>','<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});</script></body>')
+def brief_page(src,chart=None):
+    h=open(src,encoding='utf-8').read()
+    if chart and os.path.exists(chart):
+        svg=open(chart,encoding='utf-8').read()
+        h=re.sub(r'<p class="sm"><b>See the landscape chart page that follows</b>[^<]*</p>','<div style="overflow-x:auto;border:1px solid #ddd;border-radius:6px;padding:4px;margin:4px 0 8px"><div style="min-width:900px">'+svg+'</div></div>',h,count=1)
+    css='''<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="manifest.webmanifest"><style>
+@media screen{body{font-size:14px!important;max-width:1000px;margin:0 auto!important;padding:0 max(14px,env(safe-area-inset-left)) 30px!important;background:#fff}
+table{display:block;overflow-x:auto;max-width:100%}div[style*="page-break"]{height:0}
+.fmbar{position:sticky;top:0;z-index:9;display:flex;gap:16px;align-items:center;flex-wrap:wrap;background:#f3f4ef;border-bottom:1px solid #dde0d8;margin:0 -14px 10px;padding:max(8px,env(safe-area-inset-top)) 14px 8px;font:600 16px -apple-system,system-ui,sans-serif}
+.fmbar a{color:#0a6cd6;text-decoration:none}.fmbar button{margin-left:auto;font:600 15px -apple-system,system-ui,sans-serif;padding:8px 12px;border-radius:8px;border:1px solid #dde0d8;background:#fff;color:#0a6cd6}}
+@media print{.fmbar{display:none}}</style>'''
+    h=h.replace('<head>','<head>'+css,1) if '<head>' in h else css+h
+    bar='<div class="fmbar"><a href="index.html">\u2039 Flights</a><a id="tomap" href="index.html">Map</a><button id="pdfb">Share / save PDF</button></div>'
+    h=re.sub(r'(<body[^>]*>)',lambda m:m.group(1)+bar,h,count=1)
+    js='''<script src="crypto.js"></script><script>(function(){var d=document.documentElement.dataset;if(d.map)document.getElementById('tomap').href='flight.html?f='+d.map;
+var b=document.getElementById('pdfb');if(!d.pdf){b.hidden=true;return}
+b.onclick=async function(){b.textContent='Preparing\u2026';try{var k=await FM.key();var buf=await FM.raw(k,(await FM.getJ(d.pdf)).body);var f=new File([buf],d.pdfname||'Briefing.pdf',{type:'application/pdf'});
+if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]})}else{location.href=URL.createObjectURL(f)}}catch(e){if(e&&e.name!=='AbortError')alert('Could not open the PDF: '+(e.message||e))}b.textContent='Share / save PDF'}})();</script>'''
+    return h.replace('</body>',js+'</body>',1)
+args=sys.argv[1:];opt={}
+while '--brief' in args or '--chart' in args or '--pdf' in args:
+    for o in ('--brief','--chart','--pdf'):
+        if o in args:i=args.index(o);opt[o]=args[i+1];del args[i:i+2]
+sys.argv=[sys.argv[0]]+args
+cmd=sys.argv[1]
+plain=jload(P+'/index.json',{})
+if cmd=='add':
+    src,fid,title,date,route,times=sys.argv[2:8]
+    f=plain.get(fid,{}).get('file') or 'f/%s.json'%secrets.token_hex(8)
+    open(P+'/'+fid+'.html','w',encoding='utf-8').write(page(src,date))
+    plain[fid]={"file":f,"meta":{"title":title,"date":date,"route":route,"times":times}}
+    if '--brief' in opt:
+        open(P+'/'+fid+'.brief.html','w',encoding='utf-8').write(brief_page(opt['--brief'],opt.get('--chart')))
+        plain[fid]['brief']=f.replace('.json','b.json');plain[fid]['meta']['brief']=True
+    if '--pdf' in opt:
+        open(P+'/'+fid+'.pdf','wb').write(open(opt['--pdf'],'rb').read())
+        plain[fid]['pdf']=f.replace('.json','p.json');plain[fid]['pdfname']=os.path.basename(opt['--pdf'])
+    json.dump(plain,open(P+'/index.json','w'),indent=1,ensure_ascii=False)
+elif cmd=='device':
+    m=re.fullmatch(r'FMKEY1\.([0-9a-f]{8})\.([A-Za-z0-9_-]{300,})',sys.argv[2].strip())
+    if not m:sys.exit('bad device code')
+    n=m.group(2)
+    if b64(hashlib.sha256(n.encode()).digest())[:0]=='' and hashlib.sha256(n.encode()).hexdigest()[:8]!=m.group(1):sys.exit('device code checksum mismatch')
+    devs['devices'][m.group(1)]=n;json.dump(devs,open(R+'/devices.json','w'),indent=1);print('device',m.group(1),'added')
+fl=jload(R+'/flights.json',{})
+items=[i for i in fl.get('items',[]) if i['file'] not in {v['file'] for v in plain.values()}]
+for fid,v in plain.items():
+    html=open(P+'/'+fid+'.html','rb').read()
+    mj={"body":seal(html)};extra=[]
+    if v.get('brief') and os.path.exists(P+'/'+fid+'.brief.html'):
+        json.dump({"body":seal(open(P+'/'+fid+'.brief.html','rb').read())},open(R+'/'+v['brief'],'w'));mj['brief']=v['brief'];extra.append(v['brief'])
+    if v.get('pdf') and os.path.exists(P+'/'+fid+'.pdf'):
+        json.dump({"body":seal(open(P+'/'+fid+'.pdf','rb').read())},open(R+'/'+v['pdf'],'w'));mj['pdf']=v['pdf'];mj['pdfname']=v.get('pdfname','Briefing.pdf');extra.append(v['pdf'])
+    json.dump(mj,open(R+'/'+v['file'],'w'))
+    items.append({"file":v['file'],"extra":extra,"meta":seal(json.dumps(v['meta'],ensure_ascii=False).encode())})
+json.dump({"updated":datetime.datetime.now(datetime.UTC).strftime('%Y-%m-%dT%H:%MZ'),"items":items},open(R+'/flights.json','w'),indent=1)
+print('flights:',len(items),'devices:',len(devs['devices']))

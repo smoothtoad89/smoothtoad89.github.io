@@ -2,8 +2,10 @@
 <link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="icon-180.png">
 <style>body{font:16px -apple-system,system-ui,sans-serif;background:#f3f4ef;color:#1d2327;padding:40px 20px;text-align:center}a{color:#0a6cd6}</style></head>
 <body><p id="m">Opening flight…</p><script src="crypto.js"></script><script>
-(async()=>{const m=document.getElementById('m');try{const f=new URLSearchParams(location.search).get('f');if(!/^f\/[0-9a-f]{16}\.json$/.test(f||''))throw new Error('No flight chosen.');
- const k=await FM.key();let r;try{r=await fetch(f+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0}catch(e){r=await caches.match(f)}if(!r)throw new Error('This flight is not saved on this device yet. Open the app with a connection first.');
- const html=await FM.open(k,(await r.json()).body);if(html==null)throw new Error('This flight is not unlocked for this device (device '+k.id+'). Send that number and the device code from the Flights page to Claude.');
+(async()=>{const m=document.getElementById('m');try{const q=new URLSearchParams(location.search),f=q.get('f'),v=q.get('v');if(!/^f\/[0-9a-f]{16}\.json$/.test(f||''))throw new Error('No flight chosen.');
+ const k=await FM.key();const mj=await FM.getJ(f);let html;
+ if(v==='brief'){if(!mj.brief)throw new Error('No briefing saved for this flight.');html=await FM.open(k,(await FM.getJ(mj.brief)).body);if(html!=null)html=html.replace('<html','<html data-map="'+f+'" data-pdf="'+(mj.pdf||'')+'" data-pdfname="'+(mj.pdfname||'Briefing.pdf')+'"')}
+ else{html=await FM.open(k,mj.body);if(html!=null&&mj.brief)html=html.replace('<html','<html data-brief="1"')}
+ if(html==null)throw new Error('This flight is not unlocked for this device (device '+k.id+'). Send that number and the device code from the Flights page to Claude.');
  document.open();document.write(html);document.close();}catch(e){m.innerHTML=String(e.message||e)+'<br><br><a href="index.html">‹ Flights</a>'}})();
 </script></body></html>

@@ -13,11 +13,12 @@
 .wrap{max-width:760px;margin:0 auto}h1{font-size:28px;margin:10px 0 2px}.sub{color:var(--mute);font-size:14px;margin:0 0 14px}
 .st{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:14px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 button{font:600 15px -apple-system,system-ui,sans-serif;padding:9px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--blue);min-height:44px}
-a.f{display:block;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--route);border-radius:10px;padding:12px 14px;margin:0 0 10px;color:inherit;text-decoration:none}
-a.f b{font-size:19px;display:block}a.f span{display:block;color:var(--mute);font-size:14px}
-.ok,a.f span.ok{color:var(--ok);font-weight:600}.no,a.f span.no{color:#b85c00;font-weight:600}
+div.f{display:block;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--route);border-radius:10px;padding:12px 14px;margin:0 0 10px;color:inherit;text-decoration:none}
+div.f b{font-size:19px;display:block}div.f span{display:block;color:var(--mute);font-size:14px}
+.ok,div.f span.ok{color:var(--ok);font-weight:600}.no,div.f span.no{color:#b85c00;font-weight:600}
 h2{font-size:15px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;margin:20px 0 8px}
 .help{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px 14px;font-size:14px}.help li{margin:6px 0}
+a.fl{color:inherit;text-decoration:none;display:block}.bt{display:flex;gap:8px;margin-top:8px}.bt a{flex:1;text-align:center;padding:10px;border:1px solid var(--line);border-radius:8px;color:var(--blue);font-weight:600;text-decoration:none;background:var(--bg)}
 </style></head><body><div class="wrap">
 <h1>Flight Maps</h1><p class="sub">Route weather, NOTAMs and diversion fields. Encrypted for your devices; works offline once saved.</p>
 <div class="st"><span id="st">Checking for updates…</span><button id="up">Update now</button></div>
@@ -30,16 +31,16 @@ h2{font-size:15px;color:var(--mute);text-transform:uppercase;letter-spacing:.04e
 <li>Distances are estimates (±5 NM) for planning awareness, not for operational use.</li></ul>
 </div>
 <script src="crypto.js"></script><script>
-const C='flightmaps-v3',$=s=>document.querySelector(s);let K=null;
+const C='flightmaps-v4',$=s=>document.querySelector(s);let K=null;
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c])}
-async function cacheAll(items){if(!('caches' in window))return;const c=await caches.open(C);for(const it of items){try{if(await c.match(it.file))continue;const r=await fetch(it.file+'?t='+Date.now(),{cache:'no-store'});if(r.ok)await c.put(it.file,r)}catch(e){}}}
+async function cacheAll(items){if(!('caches' in window))return;const c=await caches.open(C);for(const it of items){for(const fl of [it.file].concat(it.extra||[])){try{const r=await fetch(fl+'?t='+Date.now(),{cache:'no-store'});if(r.ok)await c.put(fl,r)}catch(e){}}}}
 async function saved(it){if(!('caches' in window))return false;const c=await caches.open(C);return !!(await c.match(it.file))}
 function setup(n){const b=$('#setup');b.hidden=false;b.innerHTML=`<b>Set up this device</b><p style="margin:6px 0">Flights are encrypted so only your devices can read them. ${n?'This device can’t open '+n+' flight'+(n>1?'s':'')+' yet. ':''}Copy this device code and send it to Claude in the chat. It’s a public key: safe to share, and it can only lock flights for this device, never unlock them.</p><textarea id="code" readonly style="width:100%;height:70px;font:12px ui-monospace,Menlo,monospace">${FM.code(K)}</textarea><button id="cp">Copy device code</button> <small style="color:var(--mute)">This device: <b>${K.id}</b>. Already sent a code? If Claude unlocked a different number, this app made a new key — send this one.</small><p style="margin:6px 0;font-size:13px;color:var(--mute)">Do this in the Home Screen app, not in a Safari tab: they keep separate keys.</p>`;
  $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(FM.code(K));$('#cp').textContent='Copied ✓'}catch(e){$('#code').select()}}}
 async function render(list,online,upd){const today=new Date().toISOString().slice(0,10);const up=[],old=[];let locked=0;const rows=[];
  for(const it of list){let m=null;try{const t=await FM.open(K,it.meta);if(t)m=JSON.parse(t)}catch(e){}if(!m){locked++;continue}rows.push([m,it])}
  rows.sort((a,b)=>a[0].date<b[0].date?1:-1);
- for(const [m,it] of rows){const s=await saved(it);const h=`<a class="f" href="flight.html?f=${encodeURIComponent(it.file)}"><b>${esc(m.title)}</b><span>${esc(m.date)} · ${esc(m.route)}</span><span>${esc(m.times)}</span><span class="${s?'ok':'no'}">${s?'✓ saved offline':'not saved yet — open on Wi-Fi'}</span></a>`;(m.date>=today?up:old).push(h)}
+ for(const [m,it] of rows){const s=await saved(it);const u='flight.html?f='+encodeURIComponent(it.file);const h=`<div class="f"><a class="fl" href="${u}"><b>${esc(m.title)}</b><span>${esc(m.date)} · ${esc(m.route)}</span><span>${esc(m.times)}</span><span class="${s?'ok':'no'}">${s?'✓ saved offline':'not saved yet — open on Wi-Fi'}</span></a><div class="bt"><a href="${u}">Map</a>${m.brief?`<a href="${u}&v=brief">Briefing</a>`:''}</div></div>`;(m.date>=today?up:old).push(h)}
  $('#up1').innerHTML=up.reverse().join('')||'<p class="sub">None.</p>';$('#old').innerHTML=old.join('')||'<p class="sub">None.</p>';
  if(locked||!rows.length)setup(locked);else $('#setup').hidden=true;
  $('#st').textContent=(online?'Up to date':'Offline — showing saved flights')+(upd?' · list updated '+upd.replace('T',' '):'')}

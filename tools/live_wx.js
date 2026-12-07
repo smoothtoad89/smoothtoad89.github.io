@@ -1,0 +1,73 @@
+// ---- Live weather (Flight Maps app): wx/latest.json is rebuilt every 15 min by the site's GitHub workflow ----
+var LW=null,LWC='flightmaps-v4';
+function lwIss(s){const m=String(s||'').match(/\b(\d{6})Z?\b/);return m?m[1]:''}
+function lwHl(s){return esc(s).replace(/\b(VRB|\d{3})(\d{2,3})G(\d{2,3})KT\b/g,(w,d,v,g)=>+g>=25?'<mark>'+w+'</mark>':w)
+ .replace(/(^|\s)([+-]?(?:VC)?(?:TS\w*|FZ\w+|\w*SN|\+\w+|FG|BCFG|SQ|FC|SS|DS)|CB|TCU|(?:FEW|SCT|BKN|OVC)\d{3}(?:CB|TCU)|(?:BKN|OVC|VV)00[0-4]\w*)(?=\s|$)/g,'$1<mark>$2</mark>')}
+function lwT(s){const m=String(s||'').match(/\b(\d{2})(\d{2})(\d{2})Z\b/);if(!m)return null;const n=new Date();let d=new Date(Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),+m[1],+m[2],+m[3]));if(d-n>2*864e5)d=new Date(Date.UTC(n.getUTCFullYear(),n.getUTCMonth()-1,+m[1],+m[2],+m[3]));return {hm:m[2]+m[3]+'Z',d}}
+function lwOld(t){if(!t)return'';const m=Math.max(0,Math.round((Date.now()-t.d)/60000));return m<60?m+' min old':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' min old'}
+function lwStamp(lab,raw,lim){const t=lwT(raw);if(!t)return lab;const late=(Date.now()-t.d)>lim*60000;return `${lab} ${t.hm} <span style="color:${late?'var(--warn)':'var(--mute)'}">· ${lwOld(t)}</span>`}
+function lwAgo(){if(!LW)return'';const m=Math.round((Date.now()-Date.parse(LW.updated.replace('Z',':00Z')))/60000);return m<1?'just now':m<120?m+' min ago':Math.round(m/60)+' h ago'}
+const LWRE=/(^|\s)([+-]?(?:VC)?(?:TS\w*|FZ\w+|\w*SN|\+\w+|FG|BCFG|SQ|FC|SS|DS)|CB|TCU|(?:FEW|SCT|BKN|OVC)\d{3}(?:CB|TCU)|(?:BKN|OVC|VV)00[0-4]\w*)(?=\s|$)/g;
+function lwHaz(s){const o=new Set();String(s||'').replace(/\b(?:VRB|\d{3})\d{2,3}G(\d{2,3})KT\b/g,(w,g)=>{if(+g>=25)o.add('G'+g);return w});String(s||'').replace(LWRE,(w,a,b)=>{o.add(b.replace(/^(?:FEW|SCT|BKN|OVC)\d{3}/,''));return w});return o}
+function lwNew(a){const t=LW&&LW.taf[a.c];if(!t)return null;const b=lwIss(a.lt||a.pt);if(!b||lwIss(t.raw)===b)return null;
+ const old=lwHaz(a.lt||a.pt),add=[...lwHaz(t.raw)].filter(x=>!old.has(x));
+ return {add,amd:/\b(AMD|COR)\b/.test(t.raw),iss:lwIss(t.raw),was:b}}
+function lwBar(st){let b=$('#lwbar');if(!b){$('#gpsbar').insertAdjacentHTML('beforebegin','<div id="lwbar" class="gpsbar" style="display:flex;justify-content:space-between;align-items:center;gap:8px"></div>');b=$('#lwbar')}
+ const old=LW&&(Date.now()-Date.parse(LW.updated.replace('Z',':00Z')))>3*3600e3;
+ b.innerHTML=`<span><b>Live weather</b> · ${LW?LW.updated.slice(11,16)+'Z, '+lwAgo():'none saved yet'}${old?' <span style="color:var(--warn)">(old — no connection)</span>':''}${st?' · '+st:''}<br><span style="color:var(--mute);font-size:13px">Latest METAR/TAF (and US D-ATIS) in each field’s view. Verdicts and colours stay as briefed.</span></span><button id="lwr" style="min-height:40px">↻</button>`;
+ $('#lwr').onclick=()=>lwLoad(true)}
+async function lwLoad(manual){lwBar('updating…');let got=null;
+ try{const r=await fetch('wx/latest.json?t='+Date.now(),{cache:'no-store'});if(r.ok){const cp=r.clone();got=await r.json();try{(await caches.open(LWC)).put('wx/latest.json',cp)}catch(e){}}}catch(e){}
+ if(!got){try{const m=await (await caches.open(LWC)).match('wx/latest.json');if(m)got=await m.json()}catch(e){}}
+ if(got&&got.updated)LW=got;lwBar(got?'':'offline, showing last saved');update();if(tab==='field')renderField()}
+var _lwRF=renderField;renderField=function(){_lwRF();const a=A[sel];if(!a||!LW)return;const m=LW.metar[a.c],t=LW.taf[a.c],da=LW.datis[a.c];
+ let h=`<div class="k" style="margin-top:10px;font-weight:700">Live (fetched ${LW.updated.slice(11,16)}Z, ${lwAgo()})</div>`;
+ if(m)h+=`<div class="k">${lwStamp('METAR',m.raw,90)}</div><pre>${lwHl(m.raw)}</pre>`;
+ if(t){const n=lwNew(a);if(n)h+=n.add.length?`<div class="k" style="color:var(--warn);font-weight:700">Newer TAF (${n.iss}Z${n.amd?', amended':''}) adds: ${esc(n.add.join(', '))}</div>`:`<div class="k">Newer TAF ${n.iss}Z${n.amd?' (amended)':''} \u2014 no new hazards vs briefed ${n.was}Z</div>`;h+=`<div class="k">${lwStamp('TAF issued',t.raw,9*60)}</div><pre>${lwHl(t.raw)}</pre>`}
+ if(da)da.forEach(x=>{h+=`<div class="k">D-ATIS${x.type?' ('+esc(x.type)+')':''}</div><pre>${esc(x.text)}</pre>`});
+ if(!m&&!t)h+='<p class="k">No live report for this field.</p>';
+ $('#pane').insertAdjacentHTML('beforeend',h)};
+var _lwRN=renderNear;renderNear=function(){_lwRN();if(!LW)return;document.querySelectorAll('#pane .row[data-c]').forEach(r=>{const a=A[r.dataset.c],n=a&&lwNew(a),sp=r.children[1];if(!a||!sp||r.querySelector('.lwt'))return;const mm=LW.metar[a.c],tt=LW.taf[a.c],mt=mm&&lwT(mm.raw),ts=tt&&lwT(tt.raw);
+ if(mt||ts)sp.insertAdjacentHTML('beforeend',`<small class="lwt">Live: ${mt?'METAR '+mt.hm+' ('+lwOld(mt).replace(' old','')+')':'no METAR'} · ${ts?'TAF '+ts.hm:'no TAF'}</small>`);if(!n)return;
+ const sm=sp.querySelector('small'),h=n.add.length?`<span class="lwn tag" style="color:var(--warn);border-color:var(--warn);white-space:nowrap">\u26a0 new TAF: ${esc(n.add.slice(0,3).join(' '))}</span>`:(n.amd?'<span class="lwn tag" style="white-space:nowrap">TAF AMD</span>':'');
+ if(h)(sm?sm.insertAdjacentHTML('beforebegin',' '+h):sp.insertAdjacentHTML('beforeend',' '+h))})};
+(function(){const s=document.createElement('style');s.textContent='mark{background:#ffd6d6;color:#8a0000;border-radius:3px;padding:0 2px}html,body{overflow-x:hidden}pre{overflow-wrap:anywhere}#lwbar>span{min-width:0}';document.head.appendChild(s)})();
+setTimeout(()=>lwLoad(),0);setInterval(()=>lwLoad(),15*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&LW&&Date.now()-Date.parse(LW.updated.replace('Z',':00Z'))>15*60e3)lwLoad()});addEventListener('online',()=>lwLoad());
+// ---- Tap a shaded NOTAM area: open the NOTAMs tab filtered to that NOTAM ----
+function areaId(el){const t=(el.getAttribute('data-id')||(el.querySelector('title')||{}).textContent||'');const m=t.match(/\b([A-Z]\d{3,5}(?:\/\d{2})?)\b/);return m?m[1]:''}
+svg.addEventListener('pointerup',e=>{if(moved)return;const t=document.elementFromPoint(e.clientX,e.clientY);if(!t||!t.classList||!t.classList.contains('area'))return;
+ const id=areaId(t);svg.querySelectorAll('.area').forEach(a=>a.classList.toggle('asel',a===t));setTab('notam');const q=$('#q');if(q&&id){q.value=id;renderNot()}
+ const p=$('#pane');p.insertAdjacentHTML('afterbegin',`<p class="k" style="color:var(--bad);font-weight:700;margin:0 0 6px">Shaded area tapped: NOTAM ${esc(id||'(no id)')}. Clear the search box to see all NOTAMs.</p>`);p.scrollTop=0;
+ if(innerWidth<=900)p.scrollIntoView({behavior:'smooth',block:'start'})});
+(function(){const s=document.createElement('style');s.textContent='.area{cursor:pointer}.area.asel{fill-opacity:.32;stroke-width:2.4}';document.head.appendChild(s)})();
+// ---- SIGMETs on the map (from wx/latest.json, refreshed with the weather) ----
+var SG=[],gsg=document.createElementNS(NS,'g');ga.parentNode.insertBefore(gsg,ga);
+const SGC={TS:'#d6301f',TURB:'#d98200',ICE:'#2a7de1',VA:'#8e44ad',MTW:'#5b6b7a',TC:'#b0006b',DS:'#a0662b',SS:'#a0662b',RDOACT:'#333'};
+const FDATE=Date.parse((document.documentElement.dataset.fdate||new Date().toISOString().slice(0,10))+'T00:00:00Z')/1000;
+const sgT=m=>FDATE+(D.TO+m)*60;
+const zs=s=>new Date(s*1000).toISOString().slice(11,16).replace(':','')+'Z';
+function sgRings(x){const c=x.coords;if(!Array.isArray(c)||!c.length)return[];return Array.isArray(c[0])?c:[c]}
+function pip(la,lo,r){let i,j,ins=false;for(i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];if(((a.lat>la)!==(b.lat>la))&&(lo<(b.lon-a.lon)*(la-a.lat)/(b.lat-a.lat)+a.lon))ins=!ins}return ins}
+function sgCross(s){let a=null,b=null;for(const p of D.prof){const t=sgT(p.t);if(t<s.validTimeFrom||t>s.validTimeTo)continue;if(s._r.some(r=>pip(p.la,p.lo,r))){if(a==null)a=p.t;b=p.t}}return a==null?null:[a,b]}
+function sgFL(v){return v==null?'SFC':v===0?'SFC':'FL'+String(Math.round(v/100)).padStart(3,'0')}
+function sgBuild(){gsg.innerHTML='';SG=[];if(!LW||!Array.isArray(LW.sigmet))return;
+ LW.sigmet.forEach(s=>{const r=sgRings(s).filter(r=>r.length>2&&true);if(!r.length)return;
+  s._r=r;s._x=sgCross(s);s._i=SG.length;SG.push(s);const col=SGC[s.hazard]||'#5b6b7a';
+  r.forEach(rr=>{const el=document.createElementNS(NS,'polygon');el.setAttribute('points',rr.map(p=>P(p.lat,p.lon).join(',')).join(' '));el.setAttribute('class','sig');el.dataset.i=s._i;el.style.setProperty('--c',col);gsg.appendChild(el)})});
+ sgStyle()}
+function sgStyle(){const t=sgT(T);gsg.querySelectorAll('.sig').forEach(el=>{const s=SG[el.dataset.i];el.classList.toggle('off',!(t>=s.validTimeFrom&&t<=s.validTimeTo))})}
+function sgShow(i){const s=SG[i];if(!s)return;tab='sig';document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected','false'));
+ const t=sgT(T),on=t>=s.validTimeFrom&&t<=s.validTimeTo,col=SGC[s.hazard]||'#5b6b7a';
+ $('#pane').innerHTML=`<h3 style="color:${col}">SIGMET · ${esc((s.qualifier?s.qualifier+' ':'')+s.hazard)}</h3>
+ <div>${esc(s.firName||s.firId||'')} · series ${esc(s.seriesId||'')}</div>
+ <div class="k" style="margin-top:6px">Levels</div><div class="nm">${sgFL(s.base)} – ${sgFL(s.top)}</div>
+ <div class="k">Valid</div><div class="nm">${zs(s.validTimeFrom)} – ${zs(s.validTimeTo)}</div><div style="color:${on?"var(--bad)":"var(--mute)"}">${on?"Valid":"Not valid"} at EET ${fmt(T)} (${zt(T)}) on the slider</div>
+ ${s.dir&&s.dir!=='-'?`<div class="k">Movement</div><div>${esc(s.dir)} ${esc(s.spd)} kt · ${esc(s.chng||'')}</div>`:''}
+ <p style="margin:8px 0;font-weight:700;color:${s._x?'var(--bad)':'var(--ok)'}">${s._x?`Planned route passes through it at EET ${fmt(s._x[0])}–${fmt(s._x[1])} (${zt(s._x[0])}–${zt(s._x[1])}) while valid`:'Planned route does not pass through it while it is valid'}</p>
+ <pre>${esc(s.rawSigmet||'')}</pre><p class="k">Shown from the latest weather update (${LW.updated.slice(11,16)}Z). Levels not checked against your flight level.</p>`;
+ gsg.querySelectorAll('.sig').forEach(e=>e.classList.toggle('ssel',e.dataset.i==i));const p=$('#pane');p.scrollTop=0;if(innerWidth<=900)p.scrollIntoView({behavior:'smooth',block:'start'})}
+svg.addEventListener('pointerup',e=>{if(moved)return;const el=document.elementFromPoint(e.clientX,e.clientY);if(el&&el.classList&&el.classList.contains('sig'))sgShow(+el.dataset.i)});
+var _sgU=update;update=function(){_sgU();sgStyle()};
+var _sgL=lwLoad;lwLoad=async function(m){await _sgL(m);sgBuild();const n=SG.filter(s=>s._x).length;const b=$('#lwbar');if(b&&SG.length){const sp=b.querySelector('span');sp.insertAdjacentHTML('beforeend',`<br><span style="font-size:13px"><b>SIGMETs:</b> ${SG.length} on the map${n?`, <b style="color:var(--bad)">${n} on your route while valid</b>`:', none on your route while valid'} · tap one for details</span>`)}};
+(function(){const s=document.createElement('style');s.textContent='.sig{fill:var(--c);fill-opacity:.13;stroke:var(--c);stroke-width:1.6;vector-effect:non-scaling-stroke;cursor:pointer}.sig.off{fill-opacity:.04;stroke-opacity:.45;stroke-dasharray:2 3}.sig.ssel{fill-opacity:.3;stroke-width:2.6}';document.head.appendChild(s)})();
+sgBuild();

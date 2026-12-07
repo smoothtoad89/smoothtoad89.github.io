@@ -330,3 +330,51 @@ function firNext(){const r=$('#read');if(!r||!r.children[2])return;const nx=FIRS
  e.textContent=nx?`Next FIR ${nx[0]} at ${fmt(nx[1])} (${zt(nx[1])}), in ${fmt(nx[1]-T)}`:''}
 var _fA=apply;apply=function(){_fA();firDraw()};var _fU=update;update=function(){_fU();firNext();firDraw()};
 firDraw();firNext();
+
+// ================= Equal-time points (estimate) and in-app alerts =================
+(function(){const s=document.createElement('style');s.textContent=`
+.etp{font-weight:700;font-family:ui-monospace,Menlo,monospace;fill:#0a6c74;paint-order:stroke;stroke:var(--sea);stroke-width:3px;pointer-events:none}:root[data-theme=dark] .etp{fill:#6fe0e8}
+.etpm{fill:#0a6c74;stroke:var(--card);vector-effect:non-scaling-stroke;stroke-width:1.2}
+#alrt{position:sticky;top:0;z-index:20;margin:0 max(3vw,14px) 8px;border:2px solid var(--bad);background:color-mix(in srgb,var(--bad) 10%,var(--card));border-radius:8px;padding:8px 10px;font-size:14px}
+#alrt ul{margin:4px 0 6px 18px;padding:0}#alrt button{min-height:36px;padding:0 12px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;margin-right:6px}`;document.head.appendChild(s)})();
+// ---- Equal-time points between consecutive nearest D/A1/A2 fields (planned TAS, OFP winds) ----
+const TAS=CFG.tas||480,DAF=D.apts.filter(a=>DA.has(a.k));
+function wAt(t){const w=D.wp.find(x=>x.t>=t&&x.wd!=null)||[...D.wp].reverse().find(x=>x.wd!=null);return w?{d:w.wd,s:w.ws}:{d:0,s:0}}
+function tTo(p,a,t){const d=gc(p.la,p.lo,a.la,a.lo),b=rad(brg(p.la,p.lo,a.la,a.lo)),w=wAt(t),wd=rad(w.d),hw=w.s*Math.cos(wd-b),xw=w.s*Math.sin(wd-b);return d/(Math.sqrt(Math.max(1,TAS*TAS-xw*xw))-hw)*60}
+const ETPS=(function(){const S=D.prof,near=S.map(r=>{let best=null,bd=1e9;DAF.forEach(a=>{if(excl(a,r.t)||gc(r.la,r.lo,a.la,a.lo)>900)return;const d=tTo(r,a,r.t);if(d<bd){bd=d;best=a}});return best});
+ let bands=[];near.forEach((a,i)=>{if(!a)return;const l=bands[bands.length-1];if(l&&l.a===a)l.j1=i;else bands.push({a,j0:i,j1:i})});
+ bands=bands.filter(x=>S[x.j1].t-S[x.j0].t>=6).reduce((o,x)=>{const l=o[o.length-1];if(l&&l.a===x.a)l.j1=x.j1;else o.push(x);return o},[]);
+ const out=[];for(let k=1;k<bands.length;k++){const A_=bands[k-1].a,B_=bands[k].a,f=j=>tTo(S[j],A_,S[j].t)-tTo(S[j],B_,S[j].t);let bj=-1;
+  for(let j=bands[k-1].j0;j<bands[k].j1;j++){if(Math.sign(f(j))!==Math.sign(f(j+1))){bj=Math.abs(f(j))<Math.abs(f(j+1))?j:j+1;break}}
+  if(bj<0)bj=bands[k].j0;const p=S[bj];out.push({t:p.t,la:p.la,lo:p.lo,a:A_.c,b:B_.c,m:Math.round(tTo(p,A_,p.t))})}
+ return out.filter(e=>e.m>=20&&e.t>15&&e.t<EMAX-15)})();
+var getp=document.createElementNS(NS,'g');gtf.parentNode.insertBefore(getp,gtf);
+function etpDraw(){const k=1/(2*view.s);getp.innerHTML=ETPS.map(e=>{const[x,y]=P(e.la,e.lo);return `<circle class="etpm" cx="${x}" cy="${y}" r="${4*k}"><title>ETP ${e.a}/${e.b} at EET ${fmt(e.t)}</title></circle>${view.s>=1.4?`<text class="etp" x="${x+6*k}" y="${y+12*k}" font-size="${10*k}">ETP ${e.a}/${e.b}</text>`:''}`}).join('')}
+function etpLine(){const b=$('#dpb');const n=ETPS.find(e=>e.t>=T-0.5);if(!n)return;const h=`<span class="etpl" style="display:block;color:#0a6c74"><b style="color:#0a6c74">ETP ${esc(n.a)}/${esc(n.b)}</b> in ${fmt(Math.max(0,n.t-T))} · EET ${fmt(n.t)} (${zt(n.t)}) · ~${fmt(n.m)} to either</span>`;
+ if(b&&b.style.display!=='none'){const o=b.querySelector('.etpl');if(o)o.remove();b.insertAdjacentHTML('beforeend',h)}
+ else{let c=$('#dpb');if(!c){$('#mapw').insertAdjacentHTML('beforeend','<div id="dpb"></div>');c=$('#dpb')}c.style.display='';c.innerHTML=h}}
+var _eA=apply;apply=function(){_eA();etpDraw()};var _eU=update;update=function(){_eU();etpLine()};
+
+// ---- Alerts: new SIGMET on the route, VA/TC near it, destination/alternate TAF adds hazards, nearest field turns bad ----
+const ALK='fm_alerts_'+(document.documentElement.dataset.fdate||'')+'_'+D.TO;
+function alSeen(){try{return new Set(JSON.parse(lsGet(ALK,'[]')))}catch(e){return new Set()}}
+function alItems(){const it=[];if(!LW)return it;const dest=D.wp[D.wp.length-1].n;
+ SG.forEach(s=>{const id=(s.firId||'')+(s.seriesId||'')+s.validTimeFrom;if(s._x)it.push({k:'sg:'+id,t:`SIGMET ${s.hazard} (${s.firName||s.firId||''}, ${sgFL(s.base)}–${sgFL(s.top)}) on your route at EET ${fmt(s._x[0])}–${fmt(s._x[1])}`});
+  else if((s.hazard==='VA'||s.hazard==='TC')){const d=vaNear(s);if(d<400)it.push({k:'va:'+id,t:`${s.hazard==='VA'?'Volcanic ash':'Tropical cyclone'} SIGMET ${Math.round(d)} NM from the route`})}});
+ [dest,...(CFG.alts||[])].forEach(c=>{const a=A[c];if(!a)return;const n=lwNew(a);if(n&&(n.add.length||n.amd))it.push({k:'taf:'+c+n.iss,t:`${c} ${c===dest?'(destination)':'(alternate)'}: new TAF ${n.iss}Z${n.amd?' AMD':''}${n.add.length?' adds '+n.add.join(', '):''}`})});
+ [dest,...(CFG.alts||[])].forEach(c=>{const m=LW.metar[c];if(!m)return;const h=[...lwHaz(m.raw)];if(h.length)it.push({k:'mt:'+c+lwIss(m.raw),t:`${c} METAR ${lwIss(m.raw).slice(2)}Z: ${h.join(', ')}`})});
+ NR.slice(0,2).forEach(o=>{const m=LW.metar[o.a.c];if(!m)return;const h=[...lwHaz(m.raw)];if(h.length)it.push({k:'nr:'+o.a.c+lwIss(m.raw),t:`Nearest field ${o.a.c} METAR ${lwIss(m.raw).slice(2)}Z: ${h.join(', ')}`})});
+ const seen=alSeen();return it.filter(x=>!seen.has(x.k))}
+var alLast='';
+function alShow(){const it=alItems();let b=$('#alrt');if(!it.length){if(b)b.remove();return}
+ if(!b){document.querySelector('header').insertAdjacentHTML('afterend','<div id="alrt"></div>');b=$('#alrt')}
+ const canN='Notification' in window&&Notification.permission!=='granted'&&Notification.permission!=='denied';
+ b.innerHTML=`<b style="color:var(--bad)">⚠ ${it.length} new alert${it.length>1?'s':''}</b><ul>${it.map(x=>`<li>${esc(x.t)}</li>`).join('')}</ul><button id="alok">Seen</button>${canN?'<button id="alnt">🔔 Notify me</button>':''}`;
+ $('#alok').onclick=()=>{const s=alSeen();it.forEach(x=>s.add(x.k));lsSet(ALK,JSON.stringify([...s]));alShow()};
+ if(canN)$('#alnt').onclick=()=>Notification.requestPermission().then(()=>alShow());
+ const sig=it.map(x=>x.k).join('|');if(sig!==alLast){const fresh=it.filter(x=>!alLast.includes(x.k));alLast=sig;
+  if(fresh.length&&'Notification' in window&&Notification.permission==='granted'){const body=fresh.map(x=>x.t).join('\n'),title=document.title.replace(/ —.*/,'')+': '+fresh.length+' new alert'+(fresh.length>1?'s':'');
+   (navigator.serviceWorker&&navigator.serviceWorker.ready?navigator.serviceWorker.ready.then(r=>r.showNotification(title,{body,tag:'fm-alert'})):Promise.reject()).catch(()=>{try{new Notification(title,{body})}catch(e){}})}}}
+var _alL=lwLoad;lwLoad=async function(m){await _alL(m);alShow()};
+setInterval(()=>{if(!document.hidden)alShow()},60000);
+etpDraw();etpLine();

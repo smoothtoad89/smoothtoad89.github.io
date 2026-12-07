@@ -78,6 +78,15 @@ try:
         bands[3]=ImageChops.multiply(bands[3],ach.point(lambda v:255 if v>0 else 0))
         im2=Image.merge('RGBA',bands);canvas.alpha_composite(im2,(round((bb[0]-B[0])/R),round((B[3]-bb[3])/R)));times['meteosat_iodc']=ltime('msg_iodc:ir108')
     except Exception as e:res['errors'].append('sat iodc: %s'%e)
+    # mask the satellite limbs (view angle > ~70 deg from the sub-satellite point): cold-looking artefacts there
+    import math
+    lm=Image.new('L',canvas.size,0);lp=lm.load()
+    for y in range(canvas.size[1]):
+        la=B[3]-(y+.5)*R;cl=math.cos(math.radians(la))
+        for x in range(canvas.size[0]):
+            lo=B[0]+(x+.5)*R;ssp=0 if lo<70 else 45.5
+            if cl*math.cos(math.radians(lo-ssp))>math.cos(math.radians(70)):lp[x,y]=255
+    a0=canvas.split()[3];from PIL import ImageChops as _IC;canvas.putalpha(_IC.multiply(a0,lm))
     if times:
         canvas.save(os.path.join(sys.argv[1],'sat.png'),optimize=True)
         res['sat']={'file':'sat.png','bbox':B,'times':times,'fetched':res['updated'],'source':'EUMETSAT EUMETView: Meteosat-12 FCI 10.5um (0 deg, colour-enhanced) and Meteosat-9 SEVIRI 10.8um (IODC)'}

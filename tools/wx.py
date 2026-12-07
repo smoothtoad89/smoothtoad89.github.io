@@ -17,13 +17,13 @@ try:
     i=next(n for n,l in enumerate(lines) if l.startswith('raw_text'))
     for row in csv.DictReader(io.StringIO('\n'.join(lines[i:]))):
         s=(row.get('station_id') or '').strip();t=(row.get('raw_text') or '').strip()
-        if len(s)==4 and t:res['metar'][s]={"raw":t,"time":row.get('observation_time','')}
+        if len(s)==4 and t:res["metar"][s]={"raw":t}
 except Exception as e:res['errors'].append('metar: %s'%e)
 try:
     root=ET.fromstring(gzip.decompress(get('https://aviationweather.gov/data/cache/tafs.cache.xml.gz')))
     for t in root.iter('TAF'):
         s=(t.findtext('station_id') or '').strip();r=' '.join((t.findtext('raw_text') or '').split())
-        if len(s)==4 and r:res['taf'][s]={"raw":r,"time":t.findtext('issue_time') or ''}
+        if len(s)==4 and r:res["taf"][s]={"raw":r}
 except Exception as e:res['errors'].append('taf: %s'%e)
 try:
     for d in json.loads(get('https://datis.clowd.io/api/all')):

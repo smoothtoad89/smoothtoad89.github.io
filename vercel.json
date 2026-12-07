@@ -1,0 +1,7 @@
+{
+  "rewrites": [
+    { "source": "/v2/lat/:la/lon/:lo/dist/:d", "destination": "/api/relay?la=:la&lo=:lo&d=:d" },
+    { "source": "/wx", "destination": "/api/relay?mode=wx" }
+  ],
+  "github": { "silent": true }
+}

@@ -72,3 +72,17 @@ var _sgU=update;update=function(){_sgU();sgStyle()};
 var _sgL=lwLoad;lwLoad=async function(m){await _sgL(m);sgBuild();const n=SG.filter(s=>s._x).length;const b=$('#lwbar');if(b&&SG.length){const sp=b.querySelector('span');sp.insertAdjacentHTML('beforeend',`<br><span style="font-size:13px"><b>SIGMETs:</b> ${SG.length} on the map${n?`, <b style="color:var(--bad)">${n} on your route while valid</b>`:', none on your route while valid'} · tap one for details</span>`)}};
 (function(){const s=document.createElement('style');s.textContent='.sig{fill:var(--c);fill-opacity:.13;stroke:var(--c);stroke-width:1.6;vector-effect:non-scaling-stroke;cursor:pointer}.sig.off{fill-opacity:.04;stroke-opacity:.45;stroke-dasharray:2 3}.sig.ssel{fill-opacity:.3;stroke-width:2.6}';document.head.appendChild(s)})();
 sgBuild();
+// ---- Satellite IR layer (cold cloud tops), from wx branch sat.png ----
+var SAT={on:true,url:null},gsat=document.createElementNS(NS,'g');gsat.setAttribute('id','gsat');gg.parentNode.insertBefore(gsat,gg.nextSibling);
+const SATURL='https://raw.githubusercontent.com/smoothtoad89/smoothtoad89.github.io/wx/sat.png';
+async function satLoad(){if(!LW||!LW.sat)return;let blob=null;const c=await caches.open(LWC).catch(()=>null);
+ try{const r=await fetch(SATURL+'?t='+encodeURIComponent(LW.sat.fetched),{cache:'no-store'});if(r.ok){blob=await r.blob();if(c)c.put('wx/sat.png',new Response(blob));try{localStorage.setItem('fm_sat_meta',JSON.stringify(LW.sat))}catch(e){}}}catch(e){}
+ if(!blob&&c){const m=await c.match('wx/sat.png');if(m)blob=await m.blob()}
+ if(!blob)return;if(SAT.url)URL.revokeObjectURL(SAT.url);SAT.url=URL.createObjectURL(blob);satDraw()}
+function satDraw(){gsat.innerHTML='';if(!SAT.on||!SAT.url||!LW||!LW.sat)return;const b=LW.sat.bbox,[x0,y0]=P(b[3],b[0]),[x1,y1]=P(b[1],b[2]);
+ const im=document.createElementNS(NS,'image');im.setAttribute('href',SAT.url);im.setAttribute('x',x0);im.setAttribute('y',y0);im.setAttribute('width',x1-x0);im.setAttribute('height',y1-y0);im.setAttribute('preserveAspectRatio','none');im.setAttribute('opacity','.85');im.style.pointerEvents='none';gsat.appendChild(im)}
+function satTimes(){if(!LW||!LW.sat||!LW.sat.times)return'';const t=LW.sat.times,f=v=>v?v.slice(11,16).replace(':','')+'Z':'?';return `Meteosat ${f(t.meteosat_0||t.meteosat_iodc)}${t.global?' · rest of world '+f(t.global):''}`}
+(function(){const zb=document.querySelector('.zb');if(!zb)return;const b=document.createElement('button');b.id='satb';b.textContent='SAT';b.title='Satellite: cold cloud tops';b.style.cssText='font-size:11px;font-weight:700';b.className='on';zb.insertBefore(b,$('#zf'));
+ b.addEventListener('click',()=>{SAT.on=!SAT.on;b.classList.toggle('on',SAT.on);satDraw()});
+ const s=document.createElement('style');s.textContent='#satb.on{background:#0a84ff;color:#fff;border-color:#0a84ff}';document.head.appendChild(s)})();
+var _satL=lwLoad;lwLoad=async function(m){await _satL(m);await satLoad();const b=$('#lwbar');if(b&&LW&&LW.sat){const sp=b.querySelector('span');sp.insertAdjacentHTML('beforeend',`<br><span style="font-size:13px"><b>Satellite (SAT):</b> ${satTimes()} · colder, higher tops: <span style="color:#78c8eb">■</span> <span style="color:#fac800">■</span> <span style="color:#f06e00">■</span> <span style="color:#c8141e">■</span> (red = coldest, likely CB)</span>`)}};

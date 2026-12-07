@@ -13,15 +13,16 @@ concurrency:
 jobs:
   wx:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
+      - run: pip install --quiet pillow
       - name: Fetch METAR, TAF, US D-ATIS and international SIGMETs
         run: python3 tools/wx.py out
       - name: Publish to the wx branch (single commit, no history)
         run: |
           cd out
           git init -q -b wx
-          git add latest.json
+          git add latest.json $(ls sat.png 2>/dev/null)
           git -c user.name=flightmaps-wx -c user.email=wx@users.noreply.github.com commit -qm "Live weather $(date -u +%d%H%MZ)"
           git push -fq "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" wx

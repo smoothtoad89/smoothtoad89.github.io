@@ -15,6 +15,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Avenir Next C
 .mono{font-family:ui-monospace,Menlo,Consolas,monospace}
 button{font:inherit;color:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.rtop{padding:0 max(3vw,14px);margin:8px 0 12px}.vlow{padding:0!important;margin:0 0 8px!important}
 </style></head><body>
 <div id="jsst" style="display:block;margin:8px 0;padding:8px 10px;border-radius:8px;background:#fff4d6;border:1px solid #e0b84a;font:14px -apple-system,system-ui,sans-serif;color:#5a4300">Preview mode: pinch to zoom, tap an airfield dot to jump to its weather (↑ map to return). Time slider and GPS need an app that runs JavaScript, e.g. Documents by Readdle.</div>
 <script>window.onerror=function(m,u,l,c){var e=document.getElementById('jsst');if(e){e.style.display='block';e.style.background='#fde2e2';e.style.borderColor='#d33';e.style.color='#7a0000';e.textContent='Map script error, line '+l+':'+c+' — '+m+'. Please screenshot this.';}};</script>
@@ -30,9 +31,7 @@ h1{font-size:clamp(22px,3vw,32px);line-height:1.05;margin:0;font-weight:700}
 @media(max-width:820px){.verd{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <header><h1>{{H1}}</h1><span class="sub">{{SUB}}</span></header>
-<section class="verd">
-{{VERDICTS}}
-</section>
+<div class="read rtop" id="read"></div>
 
 <style>
 main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:12px;padding:0 max(3vw,14px) 18px}
@@ -79,7 +78,9 @@ input[type=range]{width:100%;accent-color:var(--route);height:44px}
 @media(max-width:600px){.read{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <div class="ctl"><button id="play" aria-label="Play">▶</button><input type="range" id="eet" min="0" max="383" step="1" value="0" aria-label="Elapsed time from takeoff"><div class="clk" id="clk">0:00<small>1353Z</small></div></div>
-<div id="gpsbar" class="gpsbar" hidden></div><div class="read" id="read"></div>
+<div id="gpsbar" class="gpsbar" hidden></div><section class="verd vlow">
+{{VERDICTS}}
+</section>
 </div>
 
 <style>

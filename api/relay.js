@@ -76,6 +76,16 @@ async function addRoutes(ac, la, lo) {
   if (ROUTES.size > 5000) ROUTES.clear();
 }
 
+const KEEP = ['hex','flight','r','t','desc','alt_baro','baro_rate','geom_rate','squawk','emergency'];
+const R1 = (v, n) => v == null ? undefined : Math.round(v * n) / n;
+function slim(ac) {
+  return ac.filter(a => a.lat != null && a.lon != null && a.alt_baro !== 'ground' && (a.seen_pos == null || a.seen_pos < 60)).map(a => {
+    const o = {}; for (const k of KEEP) if (a[k] != null && a[k] !== '' && a[k] !== 'none') o[k] = typeof a[k] === 'string' ? a[k].trim() : a[k];
+    o.lat = R1(a.lat, 1e4); o.lon = R1(a.lon, 1e4); o.gs = R1(a.gs, 1); o.track = R1(a.track ?? a.true_heading, 1);
+    o.seen_pos = R1(a.seen_pos, 1); if (a.route) o.route = a.route; return o;
+  });
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', ORIGIN);
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
@@ -90,7 +100,7 @@ module.exports = async (req, res) => {
   if (!(Math.abs(la) <= 90 && Math.abs(lo) <= 180)) return res.status(404).end();
   const errs = [];
   for (const [name, fn] of [['adsb.fi', adsbfi], ['opensky-network.org', opensky]]) {
-    try { const ac = await fn(+la.toFixed(3), +lo.toFixed(3), d); await addRoutes(ac, la, lo); res.setHeader('X-Source', name); return res.status(200).json({ ac }); }
+    try { const ac = await fn(+la.toFixed(3), +lo.toFixed(3), d); const sl = slim(ac); await addRoutes(sl, la, lo); res.setHeader('X-Source', name); return res.status(200).json({ ac: sl }); }
     catch (e) { errs.push(String(e.message || e)); }
   }
   return res.status(502).json({ ac: [], msg: errs.join('; ') });

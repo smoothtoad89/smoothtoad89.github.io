@@ -49,7 +49,7 @@ try:
     from PIL import Image
     import io as _io
     R=0.1;B=[-70,-45,110,65];W=round((B[2]-B[0])/R);H=round((B[3]-B[1])/R)
-    out=Image.new('RGBA',(W,H),(0,0,0,0));times={}
+    canvas=Image.new('RGBA',(W,H),(0,0,0,0));times={}
     # 1) Meteosat 0 deg (MTG-I FCI 10.5um), EUMETSAT colour-enhanced style: colours only for tops colder than about -33C, grey above.
     try:
         bb=[-70,-45,70,65];w=round((bb[2]-bb[0])/R);h=round((bb[3]-bb[1])/R)
@@ -60,7 +60,7 @@ try:
         alpha=mx.point(lambda v:200 if v>60 else 0)
         from PIL import ImageChops
         im.putalpha(ImageChops.multiply(alpha,a.point(lambda v:255 if v>0 else 0)))
-        out.alpha_composite(im,(round((bb[0]-B[0])/R),round((B[3]-bb[3])/R)));times['meteosat_0']=ltime('mtg_fd:ir105_hrfi')
+        canvas.alpha_composite(im,(round((bb[0]-B[0])/R),round((B[3]-bb[3])/R)));times['meteosat_0']=ltime('mtg_fd:ir105_hrfi')
     except Exception as e:res['errors'].append('sat mtg: %s'%e)
     # 2) Meteosat IODC (45.5E) east of 70E. Grey 10.8um; T(C) ~= 25-(grey-21)/2.96 (fitted to clear-sky METAR points), saturates near -54C.
     try:
@@ -76,10 +76,10 @@ try:
         bands=[gch.point([c[k] for c in lut]) for k in range(4)]
         from PIL import ImageChops
         bands[3]=ImageChops.multiply(bands[3],ach.point(lambda v:255 if v>0 else 0))
-        im2=Image.merge('RGBA',bands);out.alpha_composite(im2,(round((bb[0]-B[0])/R),round((B[3]-bb[3])/R)));times['meteosat_iodc']=ltime('msg_iodc:ir108')
+        im2=Image.merge('RGBA',bands);canvas.alpha_composite(im2,(round((bb[0]-B[0])/R),round((B[3]-bb[3])/R)));times['meteosat_iodc']=ltime('msg_iodc:ir108')
     except Exception as e:res['errors'].append('sat iodc: %s'%e)
     if times:
-        out.save(os.path.join(sys.argv[1],'sat.png'),optimize=True)
+        canvas.save(os.path.join(sys.argv[1],'sat.png'),optimize=True)
         res['sat']={'file':'sat.png','bbox':B,'times':times,'fetched':res['updated'],'source':'EUMETSAT EUMETView: Meteosat-12 FCI 10.5um (0 deg, colour-enhanced) and Meteosat-9 SEVIRI 10.8um (IODC)'}
 except Exception as e:res['errors'].append('sat: %s'%e)
 json.dump(res,open(os.path.join(out,'latest.json'),'w'),separators=(',',':'))

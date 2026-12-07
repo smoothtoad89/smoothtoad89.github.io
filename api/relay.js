@@ -54,7 +54,7 @@ async function addRoutes(ac, la, lo) {
     const cs = (a.flight || '').trim().toUpperCase();
     if (!/^[A-Z]{3}[0-9][0-9A-Z]{0,4}$/.test(cs)) continue;
     const c = ROUTES.get(cs);
-    if (c && now - c.t < 3 * 3600e3) { if (c.r) a.route = c.r; continue; }
+    if (c && now - c.t < 3 * 3600e3) { if (c.r) a.route = c.r; if (c.al) a.airline = c.al; continue; }
     want.push(a);
   }
   // adsbdb.com callsign database: up to 30 new look-ups per refresh, 6 at a time; results cached for 3 h
@@ -68,21 +68,21 @@ async function addRoutes(ac, la, lo) {
         if (!r.ok) return;
         const f = ((await r.json()).response || {}).flightroute;
         const o = f && f.origin && f.origin.icao_code, d = f && f.destination && f.destination.icao_code;
-        ROUTES.set(cs, { r: o && d ? o + '-' + d : '', t: now });
+        ROUTES.set(cs, { r: o && d ? o + '-' + d : '', al: f && f.airline && f.airline.name || '', t: now });
       } catch (e) {}
     }));
   }
-  for (const a of want) { const c = ROUTES.get(a.flight.trim().toUpperCase()); if (c && c.r) a.route = c.r; }
+  for (const a of want) { const c = ROUTES.get(a.flight.trim().toUpperCase()); if (c && c.r) a.route = c.r; if (c && c.al) a.airline = c.al; }
   if (ROUTES.size > 5000) ROUTES.clear();
 }
 
-const KEEP = ['hex','flight','r','t','desc','alt_baro','baro_rate','geom_rate','squawk','emergency'];
+const KEEP = ['hex','flight','r','t','desc','ownOp','alt_baro','baro_rate','geom_rate','squawk','emergency'];
 const R1 = (v, n) => v == null ? undefined : Math.round(v * n) / n;
 function slim(ac) {
   return ac.filter(a => a.lat != null && a.lon != null && a.alt_baro !== 'ground' && (a.seen_pos == null || a.seen_pos < 60)).map(a => {
     const o = {}; for (const k of KEEP) if (a[k] != null && a[k] !== '' && a[k] !== 'none') o[k] = typeof a[k] === 'string' ? a[k].trim() : a[k];
     o.lat = R1(a.lat, 1e4); o.lon = R1(a.lon, 1e4); o.gs = R1(a.gs, 1); o.track = R1(a.track ?? a.true_heading, 1);
-    o.seen_pos = R1(a.seen_pos, 1); if (a.route) o.route = a.route; return o;
+    o.seen_pos = R1(a.seen_pos, 1); return o;
   });
 }
 

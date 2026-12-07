@@ -114,7 +114,7 @@ function tfPop(){let p=$('#tfpop');if(!TF.sel||!TF.on){if(p)p.remove();return}
  if(!a||!g){p.innerHTML=`<b>${esc(TF.sel)}</b> — no longer received <a href="#" id="tfx" style="float:right;text-decoration:none">✕</a>`}
  else{const f=typeof a.alt_baro==='number'?a.alt_baro:null,vr=a.baro_rate??a.geom_rate,age=Math.round((Date.now()-TF.t)/1000+(a.seen_pos||0));
   p.innerHTML=`<a href="#" id="tfx" style="float:right;text-decoration:none;font-size:15px;margin-left:8px">✕</a><b style="font-size:15px">${esc((a.flight||'').trim()||a.hex)}</b>${a.t?' · '+esc(a.t):''}
-  ${a.route?`<div><b>${esc(a.route.replace(/-/g,' → '))}</b></div>`:''}<div class="k">${esc(a.r||'')}${a.desc?' · '+esc(a.desc):''}</div>
+  ${a.airline||a.ownOp?`<div>${esc(a.airline||a.ownOp)}</div>`:''}${a.route?`<div><b>${esc(a.route.replace(/-/g,' → '))}</b></div>`:''}<div class="k">${esc(a.r||'')}${a.desc?' · '+esc(a.desc):''}</div>
   <div>${f==null?'Level ?':'FL'+String(Math.round(f/100)).padStart(3,'0')}${vr&&Math.abs(vr)>100?` · ${vr>0?'+':''}${vr} fpm`:''}</div>
   <div>GS ${a.gs!=null?Math.round(a.gs)+' kt':'?'} · track ${a.track!=null?Math.round(a.track)+'°':'?'}</div>
   <div>Squawk ${esc(a.squawk||'?')}${a.emergency?` <b style="color:var(--bad)">${esc(a.emergency)}</b>`:''}</div>

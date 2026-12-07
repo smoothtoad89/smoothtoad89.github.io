@@ -10,7 +10,7 @@ def get(u,tries=3):
         except Exception as e:
             err=e;time.sleep(5*(i+1))
     raise err
-res={"updated":datetime.datetime.now(datetime.UTC).strftime('%Y-%m-%dT%H:%MZ'),"metar":{},"taf":{},"datis":{},"errors":[]}
+res={"updated":datetime.datetime.now(datetime.UTC).strftime('%Y-%m-%dT%H:%MZ'),"metar":{},"taf":{},"datis":{},"sigmet":[],"errors":[]}
 try:
     raw=gzip.decompress(get('https://aviationweather.gov/data/cache/metars.cache.csv.gz')).decode('utf-8','replace')
     lines=[l for l in raw.splitlines() if l.startswith('raw_text') or (l and not l.startswith(('No errors','No warnings','ms','data source','results','errors','warnings')) and ',' in l)]
@@ -30,6 +30,10 @@ try:
         a=(d.get('airport') or '').strip();x=(d.get('datis') or '').strip()
         if a and x:res['datis'].setdefault(a,[]).append({"type":d.get('type',''),"text":x})
 except Exception as e:res['errors'].append('datis: %s'%e)
+try:
+    sg=json.loads(get('https://aviationweather.gov/api/data/isigmet?format=json'))
+    res['sigmet']=[x for x in sg if isinstance(x,dict)]
+except Exception as e:res['errors'].append('isigmet: %s'%e)
 json.dump(res,open(os.path.join(out,'latest.json'),'w'),separators=(',',':'))
-print('metar',len(res['metar']),'taf',len(res['taf']),'datis',len(res['datis']),'errors',res['errors'])
+print('sigmet',len(res['sigmet']),'metar',len(res['metar']),'taf',len(res['taf']),'datis',len(res['datis']),'errors',res['errors'])
 if not res['metar'] and not res['taf']:sys.exit(1)

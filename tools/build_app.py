@@ -34,7 +34,10 @@ def page(src,date=''):
     h=h.replace('</body>','<script>(function(){if(document.documentElement.dataset.brief){var a=document.getElementById("tobrief");a.href="flight.html"+location.search.replace(/&v=\\w+/,"")+"&v=brief";a.style.display="inline-block"}})();</script></body>',1)
     mk="update();setTab('near');\n}"
     assert h.count(mk)==1
-    h=h.replace(mk,"update();setTab('near');\n"+open(os.path.join(T,'live_wx.js')).read()+"\n}",1)
+    fir=''
+    if os.path.exists(os.path.join(T,'fir_path.txt')):
+        fir='var FIRP="'+open(os.path.join(T,'fir_path.txt')).read()+'";var FIRL='+open(os.path.join(T,'fir_labels.json')).read()+';\n'
+    h=h.replace(mk,"update();setTab('near');\n"+fir+open(os.path.join(T,'live_wx.js')).read()+"\n}",1)
     W=open(os.path.join(T,'world_path.txt')).read()
     h,n1=re.subn(r'var LAND="[^"]*";',lambda m:'var LAND="'+W+'";',h,count=1)
     h=re.sub(r'(<path class="land" d=")[^"]*"',lambda m:m.group(1)+W+'"',h,count=1)

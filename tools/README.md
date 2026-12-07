@@ -16,3 +16,6 @@ Used by Claude after each Emirates flight briefing. Nothing here is secret; flig
 `build_app.py add` keeps a copy of each flight's source map (`<fid>.src.html` in the plaintext folder).
 `build_app.py rebuild` re-wraps every flight from that source, so changes to `live_wx.js` or the page wrapper reach existing flights.
 Flights added before this change have no source copy: re-run `add` for them with a map built by `make_map.py` (brief and PDF are kept).
+
+## FIR boundaries
+`tools/fir_path.txt` and `tools/fir_labels.json` come from the VATSpy data project (github.com/vatsimnetwork/vatspy-data-project, CC BY-SA 4.0), simplified with `tools/fir_lines.py Boundaries.geojson`. They are community (VATSIM) outlines: approximate, not official. `build_app.py` injects them into every map. FIR entry times come from the OFP's ATC flight plan (spec `firs`).

@@ -314,3 +314,19 @@ var _x2U=update;update=function(){_x2U();dpBar();moraBar();ntDraw();
  if(tab==='fuel'&&!(document.activeElement&&document.activeElement.id==='flin'))flShow()};
 var _x2A=apply;apply=function(){_x2A();dpDraw()};
 dpDraw();update();
+
+// ================= FIR boundaries (VATSpy data, approximate) and next-FIR readout =================
+(function(){if(typeof FIRP==='undefined')return;const s=document.createElement('style');s.textContent='.firb{fill:none;stroke:#7a5ea8;stroke-opacity:.55;stroke-dasharray:5 3;vector-effect:non-scaling-stroke;stroke-width:.9;pointer-events:none}.firl{font-weight:700;font-family:ui-monospace,Menlo,monospace;fill:#6a4fa0;paint-order:stroke;stroke:var(--sea);stroke-width:3px;pointer-events:none;text-anchor:middle}:root[data-theme=dark] .firb{stroke:#b39ddb}:root[data-theme=dark] .firl{fill:#c9b6ff}';document.head.appendChild(s)})();
+var gfir=document.createElementNS(NS,'g');gg.parentNode.insertBefore(gfir,gg.nextSibling);
+const RF2=FIRS.filter((f,i)=>FIRS.findIndex(x=>x[0]===f[0])===i);
+function firDraw(){if(typeof FIRP==='undefined')return;const k=1/(2*view.s);
+ let h=`<path class="firb" d="${FIRP}"/>`;
+ const ci=FIRS.reduce((a,f,i)=>f[1]<=T?i:a,0),show=new Set([FIRS[ci][0],(FIRS[ci+1]||[])[0]]);
+ RF2.forEach(([f,t])=>{if(view.s<2.2&&!show.has(f))return;const L=FIRL[f];const pos=L?P(L[0],L[1]):(()=>{const a=at(t+5);return P(a.la,a.lo)})();
+  h+=`<text class="firl" x="${pos[0]}" y="${pos[1]}" font-size="${11*k}">${esc(f)} ${fmt(t)}</text>`});
+ gfir.innerHTML=h}
+function firNext(){const r=$('#read');if(!r||!r.children[2])return;const nx=FIRS.find(f=>f[1]>T);let e=r.children[2].querySelector('.nf');
+ if(!e){r.children[2].insertAdjacentHTML('beforeend','<span class="nf" style="display:block;font-size:12px"></span>');e=r.children[2].querySelector('.nf')}
+ e.textContent=nx?`Next FIR ${nx[0]} at ${fmt(nx[1])} (${zt(nx[1])}), in ${fmt(nx[1]-T)}`:''}
+var _fA=apply;apply=function(){_fA();firDraw()};var _fU=update;update=function(){_fU();firNext();firDraw()};
+firDraw();firNext();

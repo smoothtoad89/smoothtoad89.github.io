@@ -19,6 +19,7 @@ function lwBar(st){let b=$('#lwbar');if(!b){$('#gpsbar').insertAdjacentHTML('bef
 async function lwLoad(manual){lwBar('updating…');let got=null;
  let net=false;for(const u of ['https://raw.githubusercontent.com/smoothtoad89/smoothtoad89.github.io/wx/latest.json','wx/latest.json']){try{const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});net=true;if(r.ok){const j=await r.json();if(j&&j.updated&&(!got||j.updated>got.updated))got=j}}catch(e){}}
  if(got){try{(await caches.open(LWC)).put('wx/latest.json',new Response(JSON.stringify(got),{headers:{'Content-Type':'application/json'}}))}catch(e){}}
+ try{got=await lwRelay(got)}catch(e){}
  const fresh=!!got;if(!got){try{const m=await (await caches.open(LWC)).match('wx/latest.json');if(m)got=await m.json()}catch(e){}}
  if(got&&got.updated)LW=got;lwBar(fresh?'':(net?'weather file unavailable, showing last saved':'no connection, showing last saved'));update();if(tab==='field')renderField()}
 var _lwRF=renderField;renderField=function(){_lwRF();const a=A[sel];if(!a||!LW)return;const m=LW.metar[a.c],t=LW.taf[a.c],da=LW.datis[a.c];
@@ -117,3 +118,13 @@ var _tfA=apply;apply=function(){_tfA();tfDraw()};
  b.addEventListener('click',()=>{TF.on=!TF.on;b.classList.toggle('on',TF.on);clearInterval(TF.timer);if(TF.on){tfLoad();TF.timer=setInterval(()=>{if(!document.hidden)tfLoad()},30000)}else{tfDraw();tfBar()}});
  const s=document.createElement('style');s.textContent='#tfcb.on{background:#0a84ff;color:#fff;border-color:#0a84ff}.tfc{cursor:pointer}.tft{font-family:ui-monospace,Menlo,monospace;fill:#0b3d91;paint-order:stroke;stroke:#fff;stroke-width:3px;vector-effect:non-scaling-stroke}';document.head.appendChild(s)})();
 var _tfL=lwLoad;lwLoad=async function(m){await _tfL(m);tfBar()};
+
+// ---- Fresh METAR/TAF/SIGMET on demand through the relay (falls back to the GitHub file) ----
+async function lwRelay(got){const b=await tfCfg();if(!b||navigator.onLine===false)return got;
+ const ids=[...new Set(D.apts.map(a=>a.c))].join(',');
+ const r=await fetch(`${b}/wx?ids=${ids}&sigmet=1`,{cache:'no-store'});if(!r.ok)return got;const j=await r.json();
+ if(!j||(!Object.keys(j.metar||{}).length&&!Object.keys(j.taf||{}).length))return got;
+ const base=got?JSON.parse(JSON.stringify(got)):{metar:{},taf:{},datis:{},sigmet:[]};
+ Object.assign(base.metar,j.metar||{});Object.assign(base.taf,j.taf||{});if(Array.isArray(j.sigmet)&&j.sigmet.length)base.sigmet=j.sigmet;
+ base.updated=j.updated;base.via='relay';try{(await caches.open(LWC)).put('wx/latest.json',new Response(JSON.stringify(base),{headers:{'Content-Type':'application/json'}}))}catch(e){}
+ return base}

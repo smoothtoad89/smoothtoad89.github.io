@@ -48,29 +48,39 @@ def ltime(layer):
 try:
     from PIL import Image
     import io as _io
-    B=[-180,-45,180,72];R=0.125;W=int((B[2]-B[0])/R);H=int((B[3]-B[1])/R)
-    base=Image.open(_io.BytesIO(wms('mumi:worldcloudmap_ir108',B,W,H))).convert('LA')
-    times={'global':ltime('mumi:worldcloudmap_ir108')}
-    for key,layer,bb in [('meteosat_0','mtg_fd:ir105_hrfi',[-75,-45,75,72]),('meteosat_iodc','msg_iodc:ir108',[-5,-45,125,72])]:
-        try:
-            w=int((bb[2]-bb[0])/R);h=int((bb[3]-bb[1])/R)
-            im=Image.open(_io.BytesIO(wms(layer,bb,w,h,True))).convert('LA')
-            base.paste(im,(int((bb[0]-B[0])/R),int((B[3]-bb[3])/R)),im.split()[1]);times[key]=ltime(layer)
-        except Exception as e:res['errors'].append('sat %s: %s'%(layer,e))
-    g=base.split()[0];a=base.split()[1]
-    # brighter = colder cloud top. Colour only the cold end; everything warmer is transparent.
-    lut=[]
-    for v in range(256):
-        if v>=232:lut.append((200,20,30,215))
-        elif v>=218:lut.append((240,110,0,200))
-        elif v>=204:lut.append((250,200,0,175))
-        elif v>=188:lut.append((120,200,235,110))
-        else:lut.append((0,0,0,0))
-    from PIL import ImageChops
-    bands=[g.point([c[k] for c in lut]) for k in range(4)]
-    bands[3]=ImageChops.multiply(bands[3],a.point(lambda v:255 if v>0 else 0))
-    Image.merge('RGBA',bands).save(os.path.join(sys.argv[1],'sat.png'),optimize=True)
-    res['sat']={'file':'sat.png','bbox':B,'times':times,'fetched':res['updated'],'source':'EUMETSAT EUMETView (Meteosat, multi-mission world cloud map)'}
+    R=0.1;B=[-70,-45,110,65];W=round((B[2]-B[0])/R);H=round((B[3]-B[1])/R)
+    out=Image.new('RGBA',(W,H),(0,0,0,0));times={}
+    # 1) Meteosat 0 deg (MTG-I FCI 10.5um), EUMETSAT colour-enhanced style: colours only for tops colder than about -33C, grey above.
+    try:
+        bb=[-70,-45,70,65];w=round((bb[2]-bb[0])/R);h=round((bb[3]-bb[1])/R)
+        u=('https://view.eumetsat.int/geoserver/ows?service=WMS&version=1.3.0&request=GetMap&layers=mtg_fd:ir105_hrfi&styles=mtg_fd_ir105_hrfi_style_02'
+           '&crs=CRS:84&bbox=%s&width=%d&height=%d&format=image/png&transparent=true'%(','.join(map(str,bb)),w,h))
+        im=Image.open(_io.BytesIO(get(u))).convert('RGBA');r,g,b,a=im.split()
+        mx=Image.merge('RGB',(r,g,b)).convert('HSV').split()[1]   # saturation: grey -> 0
+        alpha=mx.point(lambda v:200 if v>60 else 0)
+        from PIL import ImageChops
+        im.putalpha(ImageChops.multiply(alpha,a.point(lambda v:255 if v>0 else 0)))
+        out.alpha_composite(im,(round((bb[0]-B[0])/R),round((B[3]-bb[3])/R)));times['meteosat_0']=ltime('mtg_fd:ir105_hrfi')
+    except Exception as e:res['errors'].append('sat mtg: %s'%e)
+    # 2) Meteosat IODC (45.5E) east of 70E. Grey 10.8um; T(C) ~= 25-(grey-21)/2.96 (fitted to clear-sky METAR points), saturates near -54C.
+    try:
+        bb=[70,-45,110,60];w=round((bb[2]-bb[0])/R);h=round((bb[3]-bb[1])/R)
+        im=Image.open(_io.BytesIO(wms('msg_iodc:ir108',bb,w,h,True))).convert('LA');gch,ach=im.split()
+        stops=[(-33,(0,0,255)),(-40,(0,140,255)),(-45,(0,255,255)),(-50,(120,255,120)),(-55,(255,255,0)),(-60,(255,140,0)),(-65,(255,0,0)),(-73,(120,0,0))]
+        def col(T):
+            if T>-33:return (0,0,0,0)
+            for (t0,c0),(t1,c1) in zip(stops,stops[1:]):
+                if T>=t1:f=(t0-T)/(t0-t1);return tuple(round(c0[k]+(c1[k]-c0[k])*f) for k in range(3))+(200,)
+            return stops[-1][1]+(200,)
+        lut=[col(25-(v-21)/2.96) for v in range(256)]
+        bands=[gch.point([c[k] for c in lut]) for k in range(4)]
+        from PIL import ImageChops
+        bands[3]=ImageChops.multiply(bands[3],ach.point(lambda v:255 if v>0 else 0))
+        im2=Image.merge('RGBA',bands);out.alpha_composite(im2,(round((bb[0]-B[0])/R),round((B[3]-bb[3])/R)));times['meteosat_iodc']=ltime('msg_iodc:ir108')
+    except Exception as e:res['errors'].append('sat iodc: %s'%e)
+    if times:
+        out.save(os.path.join(sys.argv[1],'sat.png'),optimize=True)
+        res['sat']={'file':'sat.png','bbox':B,'times':times,'fetched':res['updated'],'source':'EUMETSAT EUMETView: Meteosat-12 FCI 10.5um (0 deg, colour-enhanced) and Meteosat-9 SEVIRI 10.8um (IODC)'}
 except Exception as e:res['errors'].append('sat: %s'%e)
 json.dump(res,open(os.path.join(out,'latest.json'),'w'),separators=(',',':'))
 print('sigmet',len(res['sigmet']),'metar',len(res['metar']),'taf',len(res['taf']),'datis',len(res['datis']),'errors',res['errors'])

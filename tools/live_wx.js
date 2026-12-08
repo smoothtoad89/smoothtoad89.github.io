@@ -173,7 +173,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 #plbar b.ah{color:var(--ok)}#plbar b.bh{color:var(--warn)}
 .pir{cursor:pointer;stroke:var(--card);vector-effect:non-scaling-stroke;stroke-width:1}
 .dvr{padding:7px 4px;border-bottom:1px solid var(--line);cursor:pointer}.dvr .nm{font-size:15px}
-.sgl{font:700 14px ui-monospace,Menlo,monospace;paint-order:stroke;stroke:var(--sea);stroke-width:3px;pointer-events:none}
+.sgl{font-weight:700;font-family:ui-monospace,Menlo,monospace;paint-order:stroke;stroke:var(--sea);stroke-width:3px;vector-effect:non-scaling-stroke;stroke-linejoin:round;pointer-events:none}
 #tfctl{font-size:13px;margin:0 0 8px}#tfctl input[type=text]{font:inherit;font-size:16px;width:3.6em;padding:2px 5px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink)}`;document.head.appendChild(s)})();
 
 // ---- 1. Night mode (remembered on this device) ----
@@ -337,7 +337,7 @@ var _x2A=apply;apply=function(){_x2A();dpDraw()};
 dpDraw();update();
 
 // ================= FIR boundaries (VATSpy data, approximate) and next-FIR readout =================
-(function(){if(typeof FIRP==='undefined')return;const s=document.createElement('style');s.textContent='.firb{fill:none;stroke:#7a5ea8;stroke-opacity:.55;stroke-dasharray:5 3;vector-effect:non-scaling-stroke;stroke-width:.9;pointer-events:none}.firl{font-weight:700;font-family:ui-monospace,Menlo,monospace;fill:#6a4fa0;paint-order:stroke;stroke:var(--sea);stroke-width:3px;pointer-events:none;text-anchor:middle}:root[data-theme=dark] .firb{stroke:#b39ddb}:root[data-theme=dark] .firl{fill:#c9b6ff}';document.head.appendChild(s)})();
+(function(){if(typeof FIRP==='undefined')return;const s=document.createElement('style');s.textContent='.firb{fill:none;stroke:#7a5ea8;stroke-opacity:.55;stroke-dasharray:5 3;vector-effect:non-scaling-stroke;stroke-width:.9;pointer-events:none}.firl{font-weight:700;font-family:ui-monospace,Menlo,monospace;fill:#6a4fa0;paint-order:stroke;stroke:var(--sea);stroke-width:3px;vector-effect:non-scaling-stroke;stroke-linejoin:round;pointer-events:none;text-anchor:middle}:root[data-theme=dark] .firb{stroke:#b39ddb}:root[data-theme=dark] .firl{fill:#c9b6ff}';document.head.appendChild(s)})();
 var gfir=document.createElementNS(NS,'g');gg.parentNode.insertBefore(gfir,gg.nextSibling);
 const RF2=FIRS.filter((f,i)=>FIRS.findIndex(x=>x[0]===f[0])===i);
 function firDraw(){if(typeof FIRP==='undefined')return;const k=1/(2*view.s);
@@ -354,7 +354,7 @@ firDraw();firNext();
 
 // ================= Equal-time points (estimate) and in-app alerts =================
 (function(){const s=document.createElement('style');s.textContent=`
-.etp{font-weight:700;font-family:ui-monospace,Menlo,monospace;fill:#0a6c74;paint-order:stroke;stroke:var(--sea);stroke-width:3px;pointer-events:none}:root[data-theme=dark] .etp{fill:#6fe0e8}
+.etp{font-weight:700;font-family:ui-monospace,Menlo,monospace;fill:#0a6c74;paint-order:stroke;stroke:var(--sea);stroke-width:3px;vector-effect:non-scaling-stroke;stroke-linejoin:round;pointer-events:none}:root[data-theme=dark] .etp{fill:#6fe0e8}
 .etpm{fill:#0a6c74;stroke:var(--card);vector-effect:non-scaling-stroke;stroke-width:1.2}
 #alrt{position:sticky;top:0;z-index:20;margin:0 max(3vw,14px) 8px;border:2px solid var(--bad);background:color-mix(in srgb,var(--bad) 10%,var(--card));border-radius:8px;padding:8px 10px;font-size:14px}
 #alrt ul{margin:4px 0 6px 18px;padding:0}#alrt button{min-height:36px;padding:0 12px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;margin-right:6px}`;document.head.appendChild(s)})();

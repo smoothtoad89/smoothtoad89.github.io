@@ -49,8 +49,8 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:12px;padding:0 m
 .pin{stroke:var(--card);vector-effect:non-scaling-stroke;stroke-width:1.5;cursor:pointer}
 .pin.x{fill:none!important;stroke:var(--none);stroke-dasharray:2 2}
 .pin.sel{stroke:var(--ink);stroke-width:3}
-.lbl{fill:var(--ink);paint-order:stroke;stroke:var(--sea);stroke-width:3px;font-family:ui-monospace,Menlo,Consolas,monospace;pointer-events:none}
-.wpl{fill:var(--route);paint-order:stroke;stroke:var(--sea);stroke-width:3px;font-family:ui-monospace,Menlo,Consolas,monospace;pointer-events:none}
+.lbl{fill:var(--ink);paint-order:stroke;stroke:var(--sea);stroke-width:3px;vector-effect:non-scaling-stroke;stroke-linejoin:round;font-family:ui-monospace,Menlo,Consolas,monospace;pointer-events:none}
+.wpl{fill:var(--route);paint-order:stroke;stroke:var(--sea);stroke-width:3px;vector-effect:non-scaling-stroke;stroke-linejoin:round;font-family:ui-monospace,Menlo,Consolas,monospace;pointer-events:none}
 .zb{position:absolute;right:10px;top:10px;bottom:10px;display:flex;flex-direction:column;flex-wrap:wrap-reverse;align-content:flex-start;gap:6px;pointer-events:none}.zb>*{pointer-events:auto}
 .zb button{width:44px;height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);font-size:20px;cursor:pointer}
 .legend{position:absolute;left:10px;bottom:10px;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 9px;font-size:13px;display:flex;flex-wrap:wrap;gap:4px 12px;max-width:calc(100% - 20px)}

@@ -8,7 +8,7 @@ function lwOld(t){if(!t)return'';const m=Math.max(0,Math.round((Date.now()-t.d)/
 function lwStamp(lab,raw,lim){const t=lwT(raw);if(!t)return lab;const late=(Date.now()-t.d)>lim*60000;return `${lab} ${t.hm} <span style="color:${late?'var(--warn)':'var(--mute)'}">· ${lwOld(t)}</span>`}
 function lwAgo(){if(!LW)return'';const m=Math.round((Date.now()-Date.parse(LW.updated.replace('Z',':00Z')))/60000);return m<1?'just now':m<120?m+' min ago':Math.round(m/60)+' h ago'}
 const LWRE=/(^|\s)([+-]?(?:VC)?(?:TS\w*|FZ\w+|\w*SN|\+\w+|FG|BCFG|SQ|FC|SS|DS)|CB|TCU|(?:FEW|SCT|BKN|OVC)\d{3}(?:CB|TCU)|(?:BKN|OVC|VV)00[0-4]\w*)(?=\s|$)/g;
-function lwHaz(s){const o=new Set();String(s||'').replace(/\b(?:VRB|\d{3})\d{2,3}G(\d{2,3})KT\b/g,(w,g)=>{if(+g>=25)o.add('G'+g);return w});String(s||'').replace(LWRE,(w,a,b)=>{o.add(b.replace(/^(?:FEW|SCT|BKN|OVC)\d{3}/,''));return w});return o}
+function lwHaz(s){const o=new Set();String(s||'').replace(/\b(?:VRB|\d{3})\d{2,3}G(\d{2,3})KT\b/g,(w,g)=>{if(+g>=25)o.add('G'+g);return w});String(s||'').replace(LWRE,(w,a,b)=>{const v=b.replace(/^(?:FEW|SCT|BKN|OVC)\d{3}(?=CB|TCU)/,'');if(v)o.add(v);return w});return o}
 function lwNew(a){const t=LW&&LW.taf[a.c];if(!t)return null;const b=lwIss(a.lt||a.pt);if(!b||lwIss(t.raw)===b)return null;
  const old=lwHaz(a.lt||a.pt),add=[...lwHaz(t.raw)].filter(x=>!old.has(x));
  return {add,amd:/\b(AMD|COR)\b/.test(t.raw),iss:lwIss(t.raw),was:b}}

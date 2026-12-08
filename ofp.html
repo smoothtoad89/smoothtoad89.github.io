@@ -38,7 +38,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,
 <script src="crypto.js"></script>
 <script type="module">
 const $=s=>document.querySelector(s);const msg=t=>{$('#pages').innerHTML='<p id="msg">'+t+'<br><br><a href="index.html">‹ Flights</a></p>'};
-let pdfjs;try{pdfjs=await import('./lib/pdfjs/pdf.min.js');pdfjs.GlobalWorkerOptions.workerSrc='lib/pdfjs/pdf.worker.min.js'}catch(e){msg('The PDF viewer could not load. Open the app once with a connection so it is saved for offline use.');throw e}
+let pdfjs;try{await import('./lib/pdfjs/rs-poly.js');pdfjs=await import('./lib/pdfjs/pdf.min.js');pdfjs.GlobalWorkerOptions.workerSrc='lib/pdfjs/worker-boot.js'}catch(e){msg('The PDF viewer could not load. Open the app once with a connection so it is saved for offline use.');throw e}
 let doc,buf,name='OFP.pdf',zoom=1,BR=false;const pages=[],live=new Set(),TXT=[];
 try{const q=new URLSearchParams(location.search),f=q.get('f');if(!/^f\/[0-9a-f]{16}\.json$/.test(f||''))throw new Error('No flight chosen.');
  BR=q.get('d')==='brief';const k=await FM.key();const mj=await FM.getJ(f);
@@ -66,7 +66,7 @@ const dist=o=>{const r=o.d.getBoundingClientRect();return Math.abs(r.top+r.heigh
 let busy=false,again=false;
 async function update(){if(busy){again=true;return}busy=true;do{again=false;let cur=1;const near=[];
  for(const o of pages){const r=o.d.getBoundingClientRect();if(r.bottom>-innerHeight&&r.top<innerHeight*2)near.push(o);if(r.top<innerHeight/2)cur=+o.d.dataset.n}
- $('#pc').textContent='Page '+cur+' of '+doc.numPages+' · build 1230';near.sort((a,b)=>dist(a)-dist(b));for(const o of near)await draw(o)}while(again);busy=false}
+ $('#pc').textContent='Page '+cur+' of '+doc.numPages+' · build 1340';near.sort((a,b)=>dist(a)-dist(b));for(const o of near)await draw(o)}while(again);busy=false}
 let tmo;const later=()=>{clearTimeout(tmo);tmo=setTimeout(update,80)};
 addEventListener('scroll',later,{passive:true});addEventListener('resize',()=>{layout();later()});
 
@@ -75,13 +75,13 @@ const SECT=BR?[["Weather",/Weather — does it affect/],["Summary",/^1\. Executi
  :[["OFP",/^AWY\s+TRM\s+DIST/],["Altn route",/ROUTE TO DESTINATION ALTERNATE/],["Winds",/^CLIMB\s/],["ATC FPL",/^ATC Flight Plan/],["Dispatch",/^Dispatch Information/],["Weather",/LIDO\/WEATHER SERVICE/],["Dep NOTAM",/^DEPARTURE AIRPORT$/],["Dest NOTAM",/^DESTINATION AIRPORT$/],["Altn NOTAM",/^DESTINATION ALTERNATE\(S\)$/],["Enroute apts",/^ENROUTE AIRPORT\(S\)$/],["FIR NOTAM",/^AREA ENROUTE DEPARTURE/],["Charts",null]];
 const CH=[];
 async function findSections(){const found=new Map();try{
- for(let i=0;i<pages.length&&found.size<SECT.length;i++){let t;try{t=await pages[i].p.getTextContent()}catch(e){continue}
+ let err=null;for(let i=0;i<pages.length&&found.size<SECT.length;i++){let t;try{t=await pages[i].p.getTextContent()}catch(e){err=err||e;continue}
   const lines=new Map();for(const it of t.items){const y=Math.round(it.transform[5]);lines.set(y,(lines.get(y)||'')+it.str)}
   for(const [y,s] of [...lines.entries()].sort((a,b)=>b[0]-a[0])){const str=s.trim();for(const [lab,re] of SECT){if(re&&!found.has(lab)&&re.test(str))found.set(lab,{i,y})}}
   if(!BR&&i>5&&!found.has('Charts')&&t.items.map(x=>x.str).join(' ').trim().split(/\s+/).length<8)found.set('Charts',{i,y:pages[i].vp.height})
   if(i%10==9)draw()}
  }catch(e){$('#chips').innerHTML='<button>Tabs error: '+(e&&e.message||e)+'</button>'}
- draw();function draw(){const el=$('#chips');el.innerHTML='';CH.length=0;
+ draw();if(!found.size&&err)$('#chips').innerHTML='<button>Tabs error: '+(err.message||err)+'</button>';function draw(){const el=$('#chips');el.innerHTML='';CH.length=0;
   for(const [lab] of SECT){const f=found.get(lab);if(!f)continue;CH.push({lab,...f});const b=document.createElement('button');b.textContent=lab;b.onclick=()=>jump(f);el.appendChild(b)}hilite()}}
 function topOf(f){const o=pages[f.i];const frac=Math.max(0,Math.min(1,(o.vp.height-f.y-14)/o.vp.height));return o.d.offsetTop+frac*o.d.clientHeight}
 function jump(f){document.querySelectorAll('.pg.hit').forEach(e=>e.classList.remove('hit'));scrollTo({top:topOf(f)-$('.hd').offsetHeight-6,left:0});later()}

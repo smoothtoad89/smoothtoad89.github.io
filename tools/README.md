@@ -44,3 +44,4 @@ Flights added before this change have no source copy: re-run `add` for them with
 ## Briefing button
 - Quick-jump tabs under the viewer bar find each section heading in the PDF text (briefing sections; OFP, ATC FPL, dispatch, weather, NOTAM groups and charts in the package) and highlight the section you are reading.
 - The Briefing buttons (home cards, rows, and "Briefing ›" on the map) open the briefing **PDF** in the same pdf.js viewer: `ofp.html?f=f/<id>.json&d=brief`. Flights without a stored PDF fall back to the HTML briefing page (`flight.html?...&v=brief`).
+- pdf.js 6 extracts text with `for await` over a ReadableStream, which iPad Safari does not support. `lib/pdfjs/rs-poly.js` adds it (loaded before pdf.js, and in the worker via `lib/pdfjs/worker-boot.js`). Without it, search and the quick-jump tabs fail on the iPad only.

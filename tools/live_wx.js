@@ -81,13 +81,34 @@ async function satLoad(){if(!LW||!LW.sat)return;let blob=null;const c=await cach
  try{const r=await fetch(SATURL+'?t='+encodeURIComponent(LW.sat.fetched),{cache:'no-store'});if(r.ok){blob=await r.blob();if(c)c.put('wx/sat.png',new Response(blob));try{localStorage.setItem('fm_sat_meta',JSON.stringify(LW.sat))}catch(e){}}}catch(e){}
  if(!blob&&c){const m=await c.match('wx/sat.png');if(m)blob=await m.blob()}
  if(!blob)return;if(SAT.url)URL.revokeObjectURL(SAT.url);SAT.url=URL.createObjectURL(blob);satDraw()}
-function satDraw(){gsat.innerHTML='';if(!SAT.on||!SAT.url||!LW||!LW.sat)return;const b=LW.sat.bbox,[x0,y0]=P(b[3],b[0]),[x1,y1]=P(b[1],b[2]);
- const im=document.createElementNS(NS,'image');im.setAttribute('href',SAT.url);im.setAttribute('x',x0);im.setAttribute('y',y0);im.setAttribute('width',x1-x0);im.setAttribute('height',y1-y0);im.setAttribute('preserveAspectRatio','none');im.setAttribute('opacity','.9');im.style.pointerEvents='none';gsat.appendChild(im)}
+var SATHD={url:null,bb:null,res:0,t:0,tm:null,err:''};
+function satImg(url,bb,clip){const[x0,y0]=P(bb[3],bb[0]),[x1,y1]=P(bb[1],bb[2]);const im=document.createElementNS(NS,'image');im.setAttribute('href',url);im.setAttribute('x',x0);im.setAttribute('y',y0);im.setAttribute('width',x1-x0);im.setAttribute('height',y1-y0);im.setAttribute('preserveAspectRatio','none');im.setAttribute('opacity','.9');if(clip)im.setAttribute('clip-path','url(#satclip)');im.style.pointerEvents='none';return im}
+function satDraw(){gsat.innerHTML='';if(!SAT.on)return;const hd=SATHD.url&&SATHD.bb;
+ if(SAT.url&&LW&&LW.sat){const b=LW.sat.bbox;if(hd){const[a0,c0]=P(SATHD.bb[3],SATHD.bb[0]),[a1,c1]=P(SATHD.bb[1],SATHD.bb[2]),[f0,g0]=P(85,-180),[f1,g1]=P(-85,180);
+   gsat.insertAdjacentHTML('beforeend',`<defs><clipPath id="satclip"><path clip-rule="evenodd" d="M${f0} ${g0}H${f1}V${g1}H${f0}Z M${a0} ${c0}H${a1}V${c1}H${a0}Z"/></clipPath></defs>`)}
+  gsat.appendChild(satImg(SAT.url,[b[0],b[1],b[2],b[3]],hd))}
+ if(hd)gsat.appendChild(satImg(SATHD.url,SATHD.bb,false))}
+function satView(){const W=svg.clientWidth||800,H=svg.clientHeight||500,w=W/(2*view.s),h=H/(2*view.s);return{lo0:(view.x-w/2)/(K*10)+L0,lo1:(view.x+w/2)/(K*10)+L0,la0:-(view.y+h/2)/10,la1:-(view.y-h/2)/10,W,H}}
+function satHdQueue(){clearTimeout(SATHD.tm);SATHD.tm=setTimeout(satHdLoad,700)}
+async function satHdLoad(){if(!SAT.on||navigator.onLine===false||document.hidden)return;const base=await tfCfg();if(!base)return;const v=satView();
+ const res=(v.lo1-v.lo0)/v.W,pw=(v.lo1-v.lo0)*.25,ph=(v.la1-v.la0)*.25,r2=x=>Math.round(x*2)/2;
+ const b=[Math.max(-180,r2(v.lo0-pw)),Math.max(-80,r2(v.la0-ph)),Math.min(180,r2(v.lo1+pw)),Math.min(80,r2(v.la1+ph))];if(b[2]<=b[0]||b[3]<=b[1])return;
+ const B=SATHD.bb;if(B&&v.lo0>=B[0]&&v.lo1<=B[2]&&v.la0>=B[1]&&v.la1<=B[3]&&res>=SATHD.res*0.7&&Date.now()-SATHD.t<600000)return;
+ const dpr=Math.min(2,window.devicePixelRatio||1);let w=Math.round((b[2]-b[0])/res*dpr),h=Math.round(w*(b[3]-b[1])/((b[2]-b[0])*K));const sc=Math.min(1,1600/Math.max(w,h));w=Math.max(64,Math.round(w*sc));h=Math.max(64,Math.round(h*sc));
+ try{const r=await fetch(`${base}/sat?bbox=${b.join(',')}&w=${w}&h=${h}`);if(!r.ok)throw new Error('HTTP '+r.status);const bl=await r.blob();
+  if(SATHD.url)URL.revokeObjectURL(SATHD.url);SATHD.url=URL.createObjectURL(bl);SATHD.bb=b;SATHD.res=res*w/((b[2]-b[0])/res*dpr)*(1/dpr)||res;SATHD.res=res;SATHD.t=Date.now();SATHD.err='';
+  try{const c=await caches.open(LWC);c.put('wx/sathd.png',new Response(bl));localStorage.setItem('fm_sathd',JSON.stringify({bb:b,t:SATHD.t}))}catch(e){}
+ }catch(e){SATHD.err=String(e.message||e)}
+ satDraw();satBarTxt()}
+(async function(){try{const m=JSON.parse(localStorage.getItem('fm_sathd')||'null');if(!m)return;const c=await caches.open(LWC),r=await c.match('wx/sathd.png');if(!r)return;SATHD.url=URL.createObjectURL(await r.blob());SATHD.bb=m.bb;SATHD.t=m.t;SATHD.res=1e9;satDraw()}catch(e){}})();
+function satBarTxt(){const e=document.querySelector('#lwbar .sathd');if(!e)return;e.innerHTML=SATHD.t?` · high-resolution view ${new Date(SATHD.t).toISOString().slice(11,16).replace(':','')}Z${Date.now()-SATHD.t>1800000?' (old)':''}`:'';if(SATHD.err)e.innerHTML+=` <span style="color:var(--warn)">(high-res unavailable: ${esc(SATHD.err)})</span>`}
+var _sdA=apply;apply=function(){_sdA();satHdQueue()};
+setInterval(()=>{if(SAT.on&&!document.hidden&&Date.now()-SATHD.t>600000){SATHD.bb=null;satHdQueue()}},60000);
 function satTimes(){if(!LW||!LW.sat||!LW.sat.times)return'';const t=LW.sat.times,f=v=>v?v.slice(11,16).replace(':','')+'Z':'?';return `Meteosat ${f(t.meteosat_0||t.meteosat_iodc)}${t.global?' · rest of world '+f(t.global):''}`}
 (function(){const zb=document.querySelector('.zb');if(!zb)return;const b=document.createElement('button');b.id='satb';b.textContent='SAT';b.title='Satellite: cold cloud tops';b.style.cssText='font-size:11px;font-weight:700';b.className='on';zb.insertBefore(b,$('#zf'));
- b.addEventListener('click',()=>{SAT.on=!SAT.on;b.classList.toggle('on',SAT.on);satDraw()});
+ b.addEventListener('click',()=>{SAT.on=!SAT.on;b.classList.toggle('on',SAT.on);satDraw();if(SAT.on)satHdQueue()});
  const s=document.createElement('style');s.textContent='#satb.on{background:#0a84ff;color:#fff;border-color:#0a84ff}';document.head.appendChild(s)})();
-var _satL=lwLoad;lwLoad=async function(m){await _satL(m);await satLoad();const b=$('#lwbar');if(b&&LW&&LW.sat){const sp=b.querySelector('span');sp.insertAdjacentHTML('beforeend',`<br><span style="font-size:13px"><b>Satellite (SAT):</b> ${satTimes()} · cloud tops colder than −33 °C: <span style="color:#0050ff">■</span> −35 <span style="color:#00ffff">■</span> −45 <span style="color:#ffff00">■</span> −55 <span style="color:#ff2000">■</span> −65 <span style="color:#780000">■</span> −73 °C. Red/dark red: very cold tops, deep convection (CB) likely. Covers 70°W–110°E</span>`)}};
+var _satL=lwLoad;lwLoad=async function(m){await _satL(m);await satLoad();const b=$('#lwbar');if(b&&LW&&LW.sat){const sp=b.querySelector('span');sp.insertAdjacentHTML('beforeend',`<br><span style="font-size:13px"><b>Satellite (SAT):</b> ${satTimes()} · cloud tops colder than −33 °C: <span style="color:#0050ff">■</span> −35 <span style="color:#00ffff">■</span> −45 <span style="color:#ffff00">■</span> −55 <span style="color:#ff2000">■</span> −65 <span style="color:#780000">■</span> −73 °C. Red/dark red: very cold tops, deep convection (CB) likely. Worldwide: Meteosat, GOES and Himawari (NASA GIBS); sharp image of the area on screen fetched when online, refreshed every 10 min<span class="sathd"></span>. Offline: last saved images. Very cold winter ground (Siberia, Canada) can look like cold cloud.</span>`)}};
 // ---- Traffic (ADS-B) via the Cloudflare relay in config.json ----
 var TF={on:false,base:'',ac:[],t:0,src:'',err:'',timer:null},gtf=document.createElementNS(NS,'g');gtf.setAttribute('id','gtf');gac.parentNode.insertBefore(gtf,gac);
 async function tfCfg(){if(TF.base)return TF.base;try{let j=null;try{const r=await fetch('flights.json?t='+Date.now(),{cache:'no-store'});if(r.ok)j=await r.json()}catch(e){}
@@ -378,3 +399,5 @@ function alShow(){const it=alItems();let b=$('#alrt');if(!it.length){if(b)b.remo
 var _alL=lwLoad;lwLoad=async function(m){await _alL(m);alShow()};
 setInterval(()=>{if(!document.hidden)alShow()},60000);
 etpDraw();etpLine();
+var _shL=lwLoad;lwLoad=async function(m){await _shL(m);satBarTxt();satHdQueue()};
+satHdQueue();

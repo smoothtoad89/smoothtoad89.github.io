@@ -370,10 +370,12 @@ const ETPS=(function(){const S=D.prof,near=S.map(r=>{let best=null,bd=1e9;DAF.fo
   if(bj<0)bj=bands[k].j0;const p=S[bj];out.push({t:p.t,la:p.la,lo:p.lo,a:A_.c,b:B_.c,m:Math.round(tTo(p,A_,p.t))})}
  return out.filter(e=>e.m>=20&&e.t>15&&e.t<EMAX-15)})();
 var getp=document.createElementNS(NS,'g');gtf.parentNode.insertBefore(getp,gtf);
-function etpDraw(){const k=1/(2*view.s);getp.innerHTML=ETPS.map(e=>{const[x,y]=P(e.la,e.lo);return `<circle class="etpm" cx="${x}" cy="${y}" r="${4*k}"><title>ETP ${e.a}/${e.b} at EET ${fmt(e.t)}</title></circle>${view.s>=1.4?`<text class="etp" x="${x+6*k}" y="${y+12*k}" font-size="${10*k}">ETP ${e.a}/${e.b}</text>`:''}`}).join('')}
-function etpLine(){const b=$('#dpb');const n=ETPS.find(e=>e.t>=T-0.5);if(!n)return;const h=`<span class="etpl" style="display:block;color:#0a6c74"><b style="color:#0a6c74">ETP ${esc(n.a)}/${esc(n.b)}</b> in ${fmt(Math.max(0,n.t-T))} · EET ${fmt(n.t)} (${zt(n.t)}) · ~${fmt(n.m)} to either</span>`;
+function etpDraw(){const k=1/(2*view.s);getp.innerHTML=ETPS.map(e=>{const[x,y]=P(e.la,e.lo);return `<circle class="etpm" cx="${x}" cy="${y}" r="${5*k}"><title>ETP ${e.a}/${e.b} at EET ${fmt(e.t)}</title></circle>${view.s>=1?`<text class="etp" x="${x+6*k}" y="${y+12*k}" font-size="${10*k}">ETP ${e.a}/${e.b}</text>`:''}`}).join('')}
+function etpLine(){const b=$('#dpb'),c=cur(),n=ETPS.find(e=>e.t>=T-0.5);
+ let q=null,qt=1e9;DAF.forEach(a=>{if(excl(a,T)||gc(c.la,c.lo,a.la,a.lo)>900)return;const m=tTo(c,a,T);if(m<qt){qt=m;q=a}});
+ const h=`<span class="etpl" style="display:block;color:#0a6c74">${q?`Quickest D/A1/A2: <b style="color:#0a6c74">${esc(q.c)}</b> ~${fmt(qt)}`:''}${n?` · <b style="color:#0a6c74">ETP ${esc(n.a)}/${esc(n.b)}</b> in ${fmt(Math.max(0,n.t-T))} (EET ${fmt(n.t)}, ${zt(n.t)}, ~${fmt(n.m)} to either)`:' · no further ETPs (a D/A1/A2 field stays within ~20 min)'}</span>`;
  if(b&&b.style.display!=='none'){const o=b.querySelector('.etpl');if(o)o.remove();b.insertAdjacentHTML('beforeend',h)}
- else{let c=$('#dpb');if(!c){$('#mapw').insertAdjacentHTML('beforeend','<div id="dpb"></div>');c=$('#dpb')}c.style.display='';c.innerHTML=h}}
+ else{let d=$('#dpb');if(!d){$('#mapw').insertAdjacentHTML('beforeend','<div id="dpb"></div>');d=$('#dpb')}d.style.display='';d.innerHTML=h}}
 var _eA=apply;apply=function(){_eA();etpDraw()};var _eU=update;update=function(){_eU();etpLine()};
 
 // ---- Alerts: new SIGMET on the route, VA/TC near it, destination/alternate TAF adds hazards, nearest field turns bad ----

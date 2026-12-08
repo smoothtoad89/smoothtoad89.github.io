@@ -1,5 +1,5 @@
 // ---- Live weather (Flight Maps app): wx/latest.json is rebuilt every 15 min by the site's GitHub workflow ----
-var LW=null,LWC='flightmaps-v4';
+var LW=null,LWC='flightmaps-v5';
 function lwIss(s){const m=String(s||'').match(/\b(\d{6})Z?\b/);return m?m[1]:''}
 function lwHl(s){return esc(s).replace(/\b(VRB|\d{3})(\d{2,3})G(\d{2,3})KT\b/g,(w,d,v,g)=>+g>=25?'<mark>'+w+'</mark>':w)
  .replace(/(^|\s)([+-]?(?:VC)?(?:TS\w*|FZ\w+|\w*SN|\+\w+|FG|BCFG|SQ|FC|SS|DS)|CB|TCU|(?:FEW|SCT|BKN|OVC)\d{3}(?:CB|TCU)|(?:BKN|OVC|VV)00[0-4]\w*)(?=\s|$)/g,'$1<mark>$2</mark>')}

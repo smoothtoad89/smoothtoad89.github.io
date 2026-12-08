@@ -99,6 +99,16 @@ elif cmd=='rebuild':
         s=P+'/'+fid+'.src.html'
         if os.path.exists(s):open(P+'/'+fid+'.html','w',encoding='utf-8').write(page(s,v['meta'].get('date','')))
         else:print('no source map kept for',fid,'- re-run add to update its map code')
+elif cmd=='remove':
+    # permanently remove a flight from the site: remove <fid | f/xxxx.json>
+    key=sys.argv[2];fid=next((k for k,v in plain.items() if k==key or v['file']==key),None)
+    if not fid:sys.exit('no such flight: '+key+' (have: '+', '.join(plain)+')')
+    v=plain.pop(fid)
+    for f in (v['file'],v.get('brief'),v.get('pdf')):
+        if f and os.path.exists(R+'/'+f):os.remove(R+'/'+f)
+    for ext in ('.html','.src.html','.brief.html','.pdf'):
+        if os.path.exists(P+'/'+fid+ext):os.remove(P+'/'+fid+ext)
+    json.dump(plain,open(P+'/index.json','w'),indent=1,ensure_ascii=False);print('removed',fid)
 elif cmd=='config':
     k,v=sys.argv[2],sys.argv[3];c=jload(P+'/config.json',{});c[k]=v;json.dump(c,open(P+'/config.json','w'));print('config',k,'set')
 elif cmd=='device':
@@ -108,7 +118,7 @@ elif cmd=='device':
     if b64(hashlib.sha256(n.encode()).digest())[:0]=='' and hashlib.sha256(n.encode()).hexdigest()[:8]!=m.group(1):sys.exit('device code checksum mismatch')
     devs['devices'][m.group(1)]=n;json.dump(devs,open(R+'/devices.json','w'),indent=1);print('device',m.group(1),'added')
 fl=jload(R+'/flights.json',{})
-items=[i for i in fl.get('items',[]) if i['file'] not in {v['file'] for v in plain.values()}]
+items=[]  # rebuilt from the plaintext index, so removed flights drop out
 for fid,v in plain.items():
     html=open(P+'/'+fid+'.html','rb').read()
     mj={"body":seal(html)};extra=[]

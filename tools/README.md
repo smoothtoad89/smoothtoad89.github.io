@@ -22,3 +22,7 @@ Flights added before this change have no source copy: re-run `add` for them with
 
 ## Runways
 `tools/runways.json` (runways of 6000 ft or more, true headings, thresholds, elevation) for every airport in the OM-C table comes from OurAirports (public domain): `python3 tools/runways.py <ourairports-data clone> <omc.xlsx>`. `build_app.py` injects the entries for each flight's fields. In a field's view the app shows the runway in use from live traffic (arrivals/departures aligned with a runway within 25 NM, last 20 min, polled every 30 s while open), a head/crosswind table from the latest METAR with the wind-favoured runway, RVR/RWY mentions in the METAR, and runway closures found in the briefing NOTAMs.
+
+## Deleting flights
+- **On a device:** each flight card has a **Delete** button. It hides the flight on that device only and removes its saved map, briefing and PDF from the device. "Show deleted" under the list brings them back (they download again on the next update). Hidden flights are kept in `localStorage` (`fm_hidden`).
+- **From the site, for everyone:** `python3 tools/build_app.py remove <flight-id | f/xxxx.json>` deletes the encrypted files and the plaintext copies, then rebuilds `flights.json`. Old versions stay in git history (encrypted).

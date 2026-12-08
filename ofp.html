@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><script>try{var t=localStorage.getItem('fm_theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>OFP · Flight Maps</title>
+<title>Flight Maps</title>
 <link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="icon-180.png">
 <style>
 :root{--bg:#d9dcd6;--bar:#fff;--ink:#16202a;--mute:#6b7580;--line:#dfe2dc;--blue:#0a6cd6;--route:#c4127e;--chip:#f2f3ef;--mono:ui-monospace,"SF Mono",Menlo,monospace;color-scheme:light}
@@ -37,10 +37,14 @@ const $=s=>document.querySelector(s);const msg=t=>{$('#pages').innerHTML='<p id=
 let pdfjs;try{pdfjs=await import('./lib/pdfjs/pdf.min.js');pdfjs.GlobalWorkerOptions.workerSrc='lib/pdfjs/pdf.worker.min.js'}catch(e){msg('The PDF viewer could not load. Open the app once with a connection so it is saved for offline use.');throw e}
 let doc,buf,name='OFP.pdf',zoom=1;const pages=[],live=new Set(),TXT=[];
 try{const q=new URLSearchParams(location.search),f=q.get('f');if(!/^f\/[0-9a-f]{16}\.json$/.test(f||''))throw new Error('No flight chosen.');
- const k=await FM.key();const mj=await FM.getJ(f);if(!mj.ofp)throw new Error('No original flight plan is saved for this flight.');
- buf=await FM.raw(k,(await FM.getJ(mj.ofp)).body);if(buf==null)throw new Error('This flight is not unlocked for this device (device '+k.id+').');
- name=mj.ofpname||'OFP.pdf';const m=name.match(/^EK\.?(\d+)\.(\d\d[A-Za-z]{3}\d{4})\.([A-Z]{3})\.([A-Z]{3})/);
- $('#ttl').textContent=m?'EK'+m[1]+' '+m[3]+'–'+m[4]+' · OFP':'Original flight plan';document.title=$('#ttl').textContent;
+ const BR=q.get('d')==='brief';const k=await FM.key();const mj=await FM.getJ(f);
+ if(BR&&!mj.pdf){location.replace('flight.html?f='+encodeURIComponent(f)+'&v=brief');throw new Error('Opening the briefing page…')}
+ if(!BR&&!mj.ofp)throw new Error('No original flight plan is saved for this flight.');
+ buf=await FM.raw(k,(await FM.getJ(BR?mj.pdf:mj.ofp)).body);if(buf==null)throw new Error('This flight is not unlocked for this device (device '+k.id+').');
+ name=(BR?mj.pdfname:mj.ofpname)||(BR?'Briefing.pdf':'OFP.pdf');
+ const m=BR?name.match(/^EK(\d+)_([A-Z]{4})-([A-Z]{4})/):name.match(/^EK\.?(\d+)\.(\d\d[A-Za-z]{3}\d{4})\.([A-Z]{3})\.([A-Z]{3})/);
+ $('#ttl').textContent=m?'EK'+m[1]+' '+m[BR?2:3]+'–'+m[BR?3:4]+(BR?' · Briefing':' · OFP'):(BR?'Briefing':'Original flight plan');document.title=$('#ttl').textContent;
+ if(BR){$('#q').placeholder='Search the briefing (e.g. LTFM, SIGMET, DP, FZRA)';const a=document.createElement('a');a.href='flight.html?f='+encodeURIComponent(f);a.textContent='Map';$('.bar .zb').before(a)}
  doc=await pdfjs.getDocument({data:new Uint8Array(buf.slice(0)),isEvalSupported:false}).promise;
 }catch(e){msg(String(e.message||e));throw e}
 if(navigator.canShare)$('#sh').hidden=false;

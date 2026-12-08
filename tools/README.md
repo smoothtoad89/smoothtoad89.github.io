@@ -40,3 +40,6 @@ Flights added before this change have no source copy: re-run `add` for them with
 - Symbol: `lib/nightfall.svg` (the Earth's limb at night with the route climbing over it); app icons `icon-180/192/512.png` are rendered from it.
 - Wordmark: "FLIGHT MAPS" in Inter Display ExtraLight, letter-spacing .42em, embedded in `index.html` as a 3 KB WOFF subset (A–Z only). Inter is under the SIL Open Font License 1.1.
 - Launch screen: shown once per app session on the home screen.
+
+## Briefing button
+- The Briefing buttons (home cards, rows, and "Briefing ›" on the map) open the briefing **PDF** in the same pdf.js viewer: `ofp.html?f=f/<id>.json&d=brief`. Flights without a stored PDF fall back to the HTML briefing page (`flight.html?...&v=brief`).

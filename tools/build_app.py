@@ -31,7 +31,7 @@ def page(src,date=''):
     back='<a href="index.html" style="display:inline-block;margin:max(6px,env(safe-area-inset-top)) 0 2px;font:600 16px -apple-system,system-ui,sans-serif;color:#0a6cd6;text-decoration:none">‹ Flights</a>'
     tob='<a id="tobrief" style="display:none;margin:max(6px,env(safe-area-inset-top)) 0 2px 18px;font:600 16px -apple-system,system-ui,sans-serif;color:#0a6cd6;text-decoration:none">Briefing \u203a</a>'
     h=re.sub(r'<h1>',back+tob+'<h1>',h,count=1)
-    h=h.replace('</body>','<script>(function(){if(document.documentElement.dataset.brief){var a=document.getElementById("tobrief");a.href="flight.html"+location.search.replace(/&v=\\w+/,"")+"&v=brief";a.style.display="inline-block"}})();</script></body>',1)
+    h=h.replace('</body>','<script>(function(){if(document.documentElement.dataset.brief){var a=document.getElementById("tobrief");a.href="ofp.html"+location.search.replace(/&v=\\w+/,"")+"&d=brief";a.style.display="inline-block"}})();</script></body>',1)
     mk="update();setTab('near');\n}"
     assert h.count(mk)==1
     fir=''

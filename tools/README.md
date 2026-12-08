@@ -35,3 +35,8 @@ Flights added before this change have no source copy: re-run `add` for them with
 - `add ... --spec spec.json` (or `build_app.py spec <flight-id> spec.json` for an existing flight) stores the route waypoints `[lat, lon, EET min]` in the sealed meta (`pts`). The next/last flight card draws them over `lib/world_path.txt` (same projection as the map) and moves the aircraft along them by EET from the takeoff time in the times string.
 - The card's colours follow the sun elevation at the aircraft (before takeoff: departure; after landing: destination): day, low sun, twilight, night with stars.
 - With no upcoming flight, the most recent flight is shown as "Last flight".
+
+## Brand (Nightfall)
+- Symbol: `lib/nightfall.svg` (the Earth's limb at night with the route climbing over it); app icons `icon-180/192/512.png` are rendered from it.
+- Wordmark: "FLIGHT MAPS" in Inter Display ExtraLight, letter-spacing .42em, embedded in `index.html` as a 3 KB WOFF subset (A–Z only). Inter is under the SIL Open Font License 1.1.
+- Launch screen: shown once per app session on the home screen.

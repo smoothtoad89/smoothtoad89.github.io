@@ -403,3 +403,38 @@ setInterval(()=>{if(!document.hidden)alShow()},60000);
 etpDraw();etpLine();
 var _shL=lwLoad;lwLoad=async function(m){await _shL(m);satBarTxt();satHdQueue()};
 satHdQueue();
+
+// ================= Runways: wind components, runway in use from live traffic, METAR/NOTAM clues =================
+(function(){const s=document.createElement('style');s.textContent=`.rwt{width:100%;border-collapse:collapse;font-size:13px;margin:4px 0}.rwt td,.rwt th{border-bottom:1px solid var(--line);padding:3px 4px;text-align:right}.rwt td:first-child,.rwt th:first-child{text-align:left}.rwt tr.fav td{font-weight:700;background:color-mix(in srgb,var(--ok) 12%,transparent)}.rwt tr.cl td{color:var(--mute);text-decoration:line-through}`;document.head.appendChild(s)})();
+const RW=typeof RWYS!=='undefined'?RWYS:{},RWOBS={};
+function rwWind(m){const x=/\b(\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?(KT|MPS)\b/.exec(m||'');if(!x)return null;const f=x[4]==='MPS'?1.944:1;return{d:x[1]==='VRB'?null:+x[1],s:Math.round(+x[2]*f),g:x[3]?Math.round(+x[3]*f):null}}
+function rwEnds(c){const r=RW[c];if(!r)return[];const out=[];r.r.forEach(q=>{out.push({id:q[0],h:q[1],la:q[2],lo:q[3],L:q[8],cl:q[9]});out.push({id:q[4],h:q[5],la:q[6],lo:q[7],L:q[8],cl:q[9]})});return out}
+function rwNotamClosed(c){const s=new Map();(typeof NOT!=='undefined'?NOT:[]).filter(n=>n.p===c).forEach(n=>{const re=/RWY\s*(\d\d[LCR]?)\s*\/\s*(\d\d[LCR]?)[^.;]{0,40}?(CLSD|CLOSED)/gi;let m;while((m=re.exec(n.x))){s.set(m[1],n.w||'');s.set(m[2],n.w||'')}});return s}
+function rwLocal(a,b,la,lo){const k=Math.cos(rad(a));return{x:(lo-b)*60*k,y:(la-a)*60}}
+async function rwPoll(c){const a=A[c];if(!a||!RW[c]||navigator.onLine===false)return;const base=await tfCfg();if(!base)return;
+ try{const r=await fetch(`${base}/v2/lat/${a.la.toFixed(3)}/lon/${a.lo.toFixed(3)}/dist/25`);if(!r.ok)return;const j=await r.json(),el=RW[c].e||0,now=Date.now(),o=RWOBS[c]||(RWOBS[c]={seen:new Map(),scans:0,t0:now,last:0,n:0});
+  o.scans++;o.last=now;o.n=(j.ac||[]).length;const ends=rwEnds(c);
+  (j.ac||[]).forEach(ac=>{if(typeof ac.alt_baro!=='number'||ac.track==null)return;const agl=ac.alt_baro-el;if(agl>4000)return;
+   ends.forEach(e=>{if(e.la==null)return;let dh=Math.abs(((ac.track-e.h)%360+540)%360-180);if(dh>20)return;const v=rwLocal(e.la,e.lo,ac.lat,ac.lon),hr=rad(e.h),s=v.x*Math.sin(hr)+v.y*Math.cos(hr),xt=v.x*Math.cos(hr)-v.y*Math.sin(hr);
+    if(Math.abs(xt)>1.5)return;const vr=ac.baro_rate??ac.geom_rate??0;let kind=null;
+    if(s<0.5&&s>-12&&(vr<-200||agl<2000))kind='arr';else if(s>e.L/6076*0.5&&s<12&&(vr>300||agl<2500))kind='dep';
+    if(kind)o.seen.set(ac.hex+kind,{e:e.id,k:kind,t:now,cs:(ac.flight||ac.hex).trim()})})});
+  for(const[k,v]of o.seen)if(now-v.t>20*60000)o.seen.delete(k)}catch(e){}
+ if(tab==='field'&&sel===c){const bx=$('#rwbox');if(bx)bx.outerHTML=rwHtml(a)}}
+var RWTIMER=null;
+function rwHtml(a){const c=a.c;if(!RW[c])return'';const lm=LW&&LW.metar[c],met=lm?lm.raw:(a.lm||a.pm||''),w=rwWind(met),ends=rwEnds(c),nc=rwNotamClosed(c);let h='<div id="rwbox"><h4 style="margin:12px 0 4px">Runways</h4>';
+ const o=RWOBS[c];if(o&&o.scans){const by={};[...o.seen.values()].forEach(v=>{(by[v.e]=by[v.e]||{arr:0,dep:0})[v.k]++});const keys=Object.keys(by).sort((x,y)=>(by[y].arr+by[y].dep)-(by[x].arr+by[x].dep)),mins=Math.max(1,Math.round((Date.now()-o.t0)/60000));
+  h+=keys.length?`<div><b>In use (live traffic, last ${Math.min(20,mins)} min):</b> ${keys.map(k=>`<b>${esc(k)}</b> ${by[k].arr?by[k].arr+' arr':''}${by[k].arr&&by[k].dep?', ':''}${by[k].dep?by[k].dep+' dep':''}`).join(' · ')}</div>`:`<div class="k">No arrivals or departures seen yet (${o.n} aircraft within 25 NM; watching for ${mins} min).</div>`}
+ else h+=`<div class="k">${navigator.onLine===false?'Offline: runway in use from traffic needs a connection.':'Checking live traffic for arrivals and departures…'}</div>`;
+ if(w){const rows=ends.map(e=>{if(w.d==null)return{e,hw:null,xw:null};const d=rad(w.d-e.h);return{e,hw:Math.round(w.s*Math.cos(d)),xw:Math.round(w.s*Math.sin(d)),gx:w.g?Math.round(w.g*Math.abs(Math.sin(d))):null}});
+  const open=rows.filter(r=>!r.e.cl&&r.hw!=null),fav=w.s>=5&&open.length?open.reduce((a,b)=>b.hw>a.hw?b:a):null;
+  h+=`<div class="k" style="margin-top:4px">Wind ${w.d==null?'VRB':String(w.d).padStart(3,'0')}/${w.s}${w.g?'G'+w.g:''} kt (${lm?'live METAR '+lwIss(met).slice(2)+'Z':'briefing METAR'})${w.s<5?' · light wind: no runway favoured by wind':''}. Runway true headings from OurAirports.</div>
+  <table class="rwt"><tr><th>RWY</th><th>Length</th><th>Head(+)/tail(−)</th><th>Cross</th></tr>${rows.map(r=>`<tr class="${r===fav?'fav':''}${r.e.cl?' cl':''}"><td>${esc(r.e.id)}${r===fav?' ★':''}</td><td>${r.e.L.toLocaleString()} ft</td><td>${r.hw==null?'—':(r.hw>0?'+':'')+r.hw+' kt'}</td><td>${r.xw==null?'—':Math.abs(r.xw)+(r.gx?' (G'+r.gx+')':'')+' kt '+(r.xw>0?'from R':r.xw<0?'from L':'')}</td></tr>`).join('')}</table>
+  ${fav?`<div class="k">★ favoured by wind only. Noise rules and preferred runways can differ.</div>`:''}`}
+ else h+=`<div class="k">No wind in the latest METAR.</div><div class="k">Runways: ${ends.map(e=>esc(e.id)).join(', ')}</div>`;
+ const rv=[...new Set([...met.matchAll(/\bR(\d\d[LCR]?)\/[PM]?\d{4}/g)].map(m=>m[1]))],rk=[...new Set([...met.matchAll(/\bRWY\s?(\d\d[LCR]?)\s+\d{3}\d{2}/g)].map(m=>m[1]))];
+ if(rv.length||rk.length)h+=`<div class="k">METAR mentions ${rv.length?'RVR for '+rv.join(', '):''}${rv.length&&rk.length?'; ':''}${rk.length?'wind for '+rk.join(', '):''} (often the runways in use).</div>`;
+ if(nc.size)h+=`<div class="k" style="color:var(--warn)">Briefing NOTAM: RWY ${[...nc.keys()].join(', ')} closed ${[...nc.values()][0]?'('+esc([...nc.values()][0])+')':''}. Check whether it applies at your time.</div>`;
+ return h+'</div>'}
+var _rwRF=renderField;renderField=function(){_rwRF();const a=A[sel];if(!a)return;$('#pane').insertAdjacentHTML('beforeend',rwHtml(a));
+ clearInterval(RWTIMER);if(RW[a.c]&&navigator.onLine!==false){const c=a.c;if(!RWOBS[c]||Date.now()-RWOBS[c].last>25000)setTimeout(()=>rwPoll(c),50);RWTIMER=setInterval(()=>{if(tab==='field'&&sel===c&&!document.hidden)rwPoll(c);else clearInterval(RWTIMER)},30000)}};

@@ -19,3 +19,6 @@ Flights added before this change have no source copy: re-run `add` for them with
 
 ## FIR boundaries
 `tools/fir_path.txt` and `tools/fir_labels.json` come from the VATSpy data project (github.com/vatsimnetwork/vatspy-data-project, CC BY-SA 4.0), simplified with `tools/fir_lines.py Boundaries.geojson`. They are community (VATSIM) outlines: approximate, not official. `build_app.py` injects them into every map. FIR entry times come from the OFP's ATC flight plan (spec `firs`).
+
+## Runways
+`tools/runways.json` (runways of 6000 ft or more, true headings, thresholds, elevation) for every airport in the OM-C table comes from OurAirports (public domain): `python3 tools/runways.py <ourairports-data clone> <omc.xlsx>`. `build_app.py` injects the entries for each flight's fields. In a field's view the app shows the runway in use from live traffic (arrivals/departures aligned with a runway within 25 NM, last 20 min, polled every 30 s while open), a head/crosswind table from the latest METAR with the wind-favoured runway, RVR/RWY mentions in the METAR, and runway closures found in the briefing NOTAMs.

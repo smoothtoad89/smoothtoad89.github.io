@@ -70,11 +70,15 @@ b.onclick=async function(){b.textContent='Preparing\u2026';try{var k=await FM.ke
 if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]})}else{location.href=URL.createObjectURL(f)}}catch(e){if(e&&e.name!=='AbortError')alert('Could not open the PDF: '+(e.message||e))}b.textContent='Share / save PDF'}})();</script>'''
     return h.replace('</body>',js+'</body>',1)
 args=sys.argv[1:];opt={}
-while any(o in args for o in ('--brief','--chart','--pdf','--ofp')):
-    for o in ('--brief','--chart','--pdf','--ofp'):
+while any(o in args for o in ('--brief','--chart','--pdf','--ofp','--spec')):
+    for o in ('--brief','--chart','--pdf','--ofp','--spec'):
         if o in args:i=args.index(o);opt[o]=args[i+1];del args[i:i+2]
 sys.argv=[sys.argv[0]]+args
 cmd=sys.argv[1]
+def spec_pts(path):
+    # route waypoints [lat, lon, EET minutes] for the home-screen route map
+    wp=json.load(open(path))['data']['wp']
+    return [[round(w['la'],2),round(w['lo'],2),w['t']] for w in wp if 'la' in w and 'lo' in w and 't' in w]
 plain=jload(P+'/index.json',{})
 if cmd=='add':
     src,fid,title,date,route,times=sys.argv[2:8]
@@ -85,8 +89,9 @@ if cmd=='add':
     plain[fid]={"file":f,"meta":{"title":title,"date":date,"route":route,"times":times}}
     for k in ('brief','pdf','pdfname','ofp','ofpname'):
         if k in old:plain[fid][k]=old[k]
-    for k in ('brief','ofp'):
-        if old.get('meta',{}).get(k):plain[fid]['meta'][k]=True
+    for k in ('brief','ofp','pts'):
+        if old.get('meta',{}).get(k):plain[fid]['meta'][k]=old['meta'][k]
+    if '--spec' in opt:plain[fid]['meta']['pts']=spec_pts(opt['--spec'])
     if '--brief' in opt:
         open(P+'/'+fid+'.brief.html','w',encoding='utf-8').write(brief_page(opt['--brief'],opt.get('--chart')))
         plain[fid]['brief']=f.replace('.json','b.json');plain[fid]['meta']['brief']=True
@@ -104,6 +109,11 @@ elif cmd=='ofp':
     shutil.copyfile(src,P+'/'+fid+'.ofp.pdf');v=plain[fid]
     v['ofp']=v['file'].replace('.json','o.json');v['ofpname']=re.sub(r'^[0-9a-f]{8}-','',os.path.basename(src));v['meta']['ofp']=True
     json.dump(plain,open(P+'/index.json','w'),indent=1,ensure_ascii=False);print('ofp attached to',fid)
+elif cmd=='spec':
+    # add the route map points to a flight already in the app: spec <fid> <spec.json>
+    fid=sys.argv[2]
+    if fid not in plain:sys.exit('no such flight: '+fid)
+    plain[fid]['meta']['pts']=spec_pts(sys.argv[3]);json.dump(plain,open(P+'/index.json','w'),indent=1,ensure_ascii=False);print('route points:',len(plain[fid]['meta']['pts']))
 elif cmd=='rebuild':
     # re-run page() so changes to live_wx.js / the page wrapper reach every flight held in plaintext
     for fid,v in plain.items():

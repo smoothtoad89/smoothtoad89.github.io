@@ -50,6 +50,19 @@ h1{font-size:27px;letter-spacing:-.02em;margin:0;line-height:1.1}
 .btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .hero .btn.p{background:#fff;color:var(--h1)}.hero .btn.s{background:rgba(255,255,255,.12);color:#fff}
 .sv{font-size:12.5px;color:rgba(255,255,255,.7);display:flex;align-items:center;gap:6px;margin-top:10px;position:relative}.sv.no{color:#ffc46b}
+.hero>*{position:relative;z-index:1}
+.hero.sky-day{background:linear-gradient(170deg,#0e3f80 0%,#1d64b4 55%,#3f8ad6 100%);box-shadow:0 10px 30px rgba(20,70,140,.3)}
+.hero.sky-gold{background:linear-gradient(170deg,#1a2a55 0%,#5a3a78 50%,#d9744d 100%);box-shadow:0 10px 30px rgba(120,60,90,.3)}
+.hero.sky-twi{background:linear-gradient(170deg,#0a1230 0%,#26234f 55%,#6a3a6a 100%)}
+.hero.sky-night{background:radial-gradient(120% 140% at 100% 0%,#1d2b48 0%,#0f1830 40%,#060b17 100%)}
+.hero.sky-night:after{content:"";position:absolute;inset:0;pointer-events:none;z-index:0;opacity:.75;animation:tw 5s ease-in-out infinite alternate;
+ background-image:radial-gradient(1.2px 1.2px at 6% 12%,#fff,transparent),radial-gradient(1px 1px at 18% 34%,#fff,transparent),radial-gradient(1.4px 1.4px at 29% 8%,#fff,transparent),radial-gradient(1px 1px at 41% 22%,#cfe0ff,transparent),radial-gradient(1.2px 1.2px at 53% 6%,#fff,transparent),radial-gradient(1px 1px at 64% 28%,#fff,transparent),radial-gradient(1.5px 1.5px at 76% 14%,#fff,transparent),radial-gradient(1px 1px at 88% 30%,#cfe0ff,transparent),radial-gradient(1.2px 1.2px at 95% 9%,#fff,transparent),radial-gradient(1px 1px at 12% 58%,#fff,transparent),radial-gradient(1px 1px at 47% 52%,#fff,transparent),radial-gradient(1.2px 1.2px at 83% 60%,#fff,transparent),radial-gradient(1px 1px at 35% 80%,#cfe0ff,transparent),radial-gradient(1px 1px at 70% 88%,#fff,transparent),radial-gradient(1px 1px at 93% 78%,#fff,transparent)}
+@keyframes tw{from{opacity:.45}to{opacity:.85}}
+.rmap{height:clamp(150px,24vw,220px);margin:14px -4px 0;border-radius:14px;overflow:hidden;background:rgba(0,0,0,.16);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.rmap svg{display:block;width:100%;height:100%}
+.sun{position:absolute;left:10px;bottom:8px;font-size:12px;font-weight:600;color:rgba(255,255,255,.8);background:rgba(0,0,0,.25);padding:3px 9px;border-radius:99px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.rmapw{position:relative}
+.hero.last{opacity:.96}.nx{color:var(--mute);font-size:14px;text-align:center;margin:2px 0 0}
 .del{display:none;min-height:44px;padding:0 14px;border-radius:12px;font-size:14px;font-weight:700;color:#fff;background:#c62828}
 .editing .del{display:inline-flex;align-items:center}
 .empty{border:2px dashed var(--line);border-radius:18px;padding:22px;text-align:center;color:var(--mute);font-size:15px}.empty b{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
@@ -109,6 +122,39 @@ function parse(m){const p={fn:'',from:'',to:'',fc:'',tc:'',ac:'',dep:null,arr:nu
  const d=String(m.date||'').match(/^(\d{4})-(\d\d)-(\d\d)/),tk=String(m.times||'').match(/takeoff\s*~?\s*(\d\d)(\d\d)\s*Z/i),ld=String(m.times||'').match(/landing\s*~?\s*(\d\d)(\d\d)\s*Z/i);
  if(d&&tk){p.dep=Date.UTC(+d[1],d[2]-1,+d[3],+tk[1],+tk[2]);if(ld){let a=Date.UTC(+d[1],d[2]-1,+d[3],+ld[1],+ld[2]);while(a<=p.dep)a+=864e5;p.arr=a}}
  if(d){p.y=+d[1];p.mo=+d[2];p.dd=+d[3]}return p}
+
+const KP=Math.cos(32*Math.PI/180),PJ=(la,lo)=>[(lo-27)*KP*10,-la*10];
+let WLD=null;async function world(){if(WLD!==null)return WLD;try{const r=await fetch('lib/world_path.txt');WLD=r.ok?await r.text():''}catch(e){WLD=''}
+ if(WLD){const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('width','0');s.setAttribute('height','0');s.style.position='absolute';s.innerHTML='<defs><path id="wld" d="'+WLD+'"/></defs>';document.body.appendChild(s)}return WLD}
+function posAt(pts,dep,now){if(!pts||!pts.length)return null;const mn=dep?(now-dep)/6e4:0;let i=0;
+ if(mn<=pts[0][2])return{la:pts[0][0],lo:pts[0][1],i:0,f:0};
+ while(i<pts.length-1&&pts[i+1][2]<=mn)i++;if(i>=pts.length-1){const q=pts[pts.length-1];return{la:q[0],lo:q[1],i:pts.length-1,f:0}}
+ const a=pts[i],b=pts[i+1],f=(mn-a[2])/Math.max(1e-6,b[2]-a[2]);return{la:a[0]+(b[0]-a[0])*f,lo:a[1]+(b[1]-a[1])*f,i,f}}
+function sunEl(la,lo,ms){const r=Math.PI/180,d=ms/864e5-10957.5,g=(357.529+0.98560028*d)*r,q=280.459+0.98564736*d,L=(q+1.915*Math.sin(g)+0.020*Math.sin(2*g))*r,e=(23.439-3.6e-7*d)*r;
+ const ra=Math.atan2(Math.cos(e)*Math.sin(L),Math.cos(L)),dec=Math.asin(Math.sin(e)*Math.sin(L)),gm=((18.697374558+24.06570982441908*d)%24)*15*r,ha=gm+lo*r-ra;
+ return Math.asin(Math.sin(la*r)*Math.sin(dec)+Math.cos(la*r)*Math.cos(dec)*Math.cos(ha))/r}
+function sky(el){return el<-12?['sky-night','☾ Night']:el<-3?['sky-twi','☾ Twilight']:el<8?['sky-gold','☀ '+(el<0?'Dawn/dusk':'Low sun')]:['sky-day','☀ Day']}
+function drawMap(hero){const w=hero.querySelector('.rmap');if(!w||!WLD)return;const pts=JSON.parse(w.dataset.pts),dep=+hero.dataset.dep||0,arr=+hero.dataset.arr||0,now=Date.now();
+ const P=pts.map(p=>PJ(p[0],p[1]));let x0=Math.min(...P.map(p=>p[0])),x1=Math.max(...P.map(p=>p[0])),y0=Math.min(...P.map(p=>p[1])),y1=Math.max(...P.map(p=>p[1]));
+ const pad=Math.max(x1-x0,y1-y0)*0.14+25;x0-=pad;x1+=pad;y0-=pad;y1+=pad;const A=w.clientWidth/Math.max(1,w.clientHeight);let W=x1-x0,H=y1-y0;
+ if(W/H<A){const n=H*A;x0-=(n-W)/2;W=n}else{const n=W/A;y0-=(n-H)/2;H=n}
+ const pos=posAt(pts,dep,now)||{la:pts[0][0],lo:pts[0][1],i:0,f:0};const C=PJ(pos.la,pos.lo);
+ const done=P.slice(0,pos.i+1).concat([C]),pl=a=>a.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+ const nx=P[Math.min(pos.i+1,P.length-1)],pv=P[Math.max(0,Math.min(pos.i,P.length-2))],ang=Math.atan2(nx[1]-pv[1],nx[0]-pv[0])*180/Math.PI+90,sz=W/26;
+ const air=dep&&now>=dep&&(!arr||now<arr),s=W/600;
+ w.querySelector('svg').innerHTML=`<use href="#wld" fill="rgba(255,255,255,.11)" stroke="rgba(255,255,255,.22)" stroke-width="0.8" vector-effect="non-scaling-stroke"/>
+ <polyline points="${pl(P)}" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="2" stroke-dasharray="5 6" vector-effect="non-scaling-stroke" stroke-linecap="round"/>
+ <polyline points="${pl(done)}" fill="none" stroke="#ff3fa4" stroke-width="7" opacity=".25" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/>
+ <polyline points="${pl(done)}" fill="none" stroke="#ff4fae" stroke-width="2.6" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/>
+ <circle cx="${P[0][0]}" cy="${P[0][1]}" r="${5*s}" fill="#fff"/><circle cx="${P[P.length-1][0]}" cy="${P[P.length-1][1]}" r="${5*s}" fill="none" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/>
+ ${dep&&now<dep||!air&&arr&&now>=arr?'':`<g transform="translate(${C[0].toFixed(1)},${C[1].toFixed(1)}) rotate(${ang.toFixed(0)}) scale(${(sz/24).toFixed(3)}) translate(-12,-12)"><circle cx="12" cy="12" r="15" fill="#ff4fae" opacity=".28"/><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" fill="#fff" transform="rotate(-90 12 12) rotate(90 12 12)"/></g>`}`;
+ w.querySelector('svg').setAttribute('viewBox',`${x0.toFixed(1)} ${y0.toFixed(1)} ${W.toFixed(1)} ${H.toFixed(1)}`)}
+function skyUpd(hero){const w=hero.querySelector('.rmap');if(!w)return;const pts=JSON.parse(w.dataset.pts),dep=+hero.dataset.dep||0,now=Date.now();
+ const p=posAt(pts,dep,now)||{la:pts[0][0],lo:pts[0][1]};const el=sunEl(p.la,p.lo,now),[c,t]=sky(el);
+ hero.classList.remove('sky-day','sky-gold','sky-twi','sky-night');hero.classList.add(c);const b=hero.querySelector('.sun');
+ const air=dep&&now>=dep&&now<(+hero.dataset.arr||0);if(b)b.textContent=t+' '+(air?'at aircraft':now<dep?'at '+(hero.dataset.from||'departure'):'at '+(hero.dataset.to||'destination'))+' · sun '+(el>=0?'+':'−')+Math.abs(el).toFixed(0)+'°'}
+async function maps(){if(!document.querySelector('.rmap'))return;await world();document.querySelectorAll('.hero').forEach(hh=>{skyUpd(hh);drawMap(hh)})}
+addEventListener('resize',()=>maps());
 const hm=ms=>{ms=Math.max(0,ms);const h=Math.floor(ms/36e5),m=Math.floor(ms%36e5/6e4);return h>=48?Math.round(h/24)+' days':h?h+' h '+String(m).padStart(2,'0')+' m':m+' min'};
 const z=ms=>{const d=new Date(ms);return String(d.getUTCHours()).padStart(2,'0')+String(d.getUTCMinutes()).padStart(2,'0')};
 function status(p,now){if(!p.dep)return['',''];if(now<p.dep)return[(p.dep-now<3*36e5?'soon':''),'Departs in '+hm(p.dep-now)];
@@ -118,9 +164,9 @@ function tick(){const now=Date.now(),d=new Date(now);
  const loc=d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',hour12:false});
  $('#clk').innerHTML=`<b>${z(now).slice(0,2)}:${z(now).slice(2)}Z</b> · local ${loc}`;
  document.querySelectorAll('[data-dep]').forEach(e=>{const p={dep:+e.dataset.dep,arr:+e.dataset.arr||null};const [c,t]=status(p,now);const s=e.querySelector('.stt');if(s){s.className='stt '+c;s.textContent=t}
-  const f=prog(p,now),pl=e.querySelector('.trk svg'),dn=e.querySelector('.trk .done');if(pl){pl.style.left=(f*100)+'%';dn.style.width=(f*100)+'%'}})}
-function hero(m,it,p,s,u){const now=Date.now();const [c,t]=status(p,now);const f=prog(p,now);
- return `<div class="hero" ${p.dep?`data-dep="${p.dep}" data-arr="${p.arr||''}"`:''}><div class="hh"><span class="fn">${esc(p.fn)}</span><span class="ac">${esc(p.ac)}</span>${t?`<span class="stt ${c}">${t}</span>`:''}</div>
+  const f=prog(p,now),pl=e.querySelector('.trk span'),dn=e.querySelector('.trk .done');if(pl){pl.style.left=(f*100)+'%';dn.style.width=(f*100)+'%'}});if(WLD)document.querySelectorAll('.hero').forEach(hh=>{skyUpd(hh);drawMap(hh)})}
+function hero(m,it,p,s,u,last){const now=Date.now();const [c,t]=status(p,now);const f=prog(p,now);const pts=Array.isArray(m.pts)&&m.pts.length>1?m.pts:null;
+ return `<div class="hero${last?' last':''}" ${p.dep?`data-dep="${p.dep}" data-arr="${p.arr||''}"`:''} data-from="${esc(p.from)}" data-to="${esc(p.to)}"><div class="hh"><span class="fn">${esc(p.fn)}</span><span class="ac">${esc(p.ac)}</span>${t?`<span class="stt ${c}">${t}</span>`:''}</div>${pts?`<div class="rmapw"><div class="rmap" data-pts="${esc(JSON.stringify(pts))}"><svg preserveAspectRatio="xMidYMid meet"></svg></div><span class="sun"></span></div>`:''}
  ${p.from&&p.to?`<div class="rt"><div class="ap"><b>${esc(p.from)}</b><span>${esc(p.fc)}</span></div><div class="trk"><div class="done" style="width:${f*100}%"></div><span style="position:absolute;left:${f*100}%;top:0">${PLANE}</span></div><div class="ap r"><b>${esc(p.to)}</b><span>${esc(p.tc)}</span></div></div>`:`<div class="rt"><div class="ap"><b style="font-size:24px">${esc(m.title)}</b><span>${esc(m.route)}</span></div></div>`}
  <div class="tm">${p.dep?`<div><small>Takeoff</small><b>${z(p.dep)}Z</b></div>`:''}${p.arr?`<div><small>Landing</small><b>${z(p.arr)}Z${new Date(p.arr).getUTCDate()!==new Date(p.dep).getUTCDate()?'<sup>+1</sup>':''}</b></div><div><small>Duration</small><b>${hm(p.arr-p.dep).replace(' m','')}</b></div>`:''}${!p.dep?`<div><small>Times</small><b style="font-size:14px">${esc(m.times)}</b></div>`:''}<div><small>Date</small><b>${p.dd?String(p.dd).padStart(2,'0')+' '+MON[p.mo-1]:esc(m.date)}</b></div></div>
  <div class="hb"><a class="btn p" href="${u}">${IMAP}Map</a>${m.brief?`<a class="btn s" href="${u}&v=brief">${IDOC}Briefing</a>`:''}${m.ofp?`<a class="btn s" href="ofp.html?f=${encodeURIComponent(it.file)}">${IOFP}OFP</a>`:''}<button class="del" data-f="${esc(it.file)}" data-t="${esc(m.title)}">Delete</button></div>
@@ -132,9 +178,11 @@ async function render(list,online,upd){LAST={items:list,online,updated:upd};cons
  for(const it of list){if(H.includes(it.file)){nh++;continue}let m=null;try{const t=await FM.open(K,it.meta);if(t)m=JSON.parse(t)}catch(e){}if(!m){locked++;continue}rows.push([m,it,parse(m)])}
  const key=r=>r[2].dep||Date.parse(r[0].date)||0;rows.sort((a,b)=>key(a)-key(b));
  for(const [m,it,p] of rows){const s=await saved(it);const u='flight.html?f='+encodeURIComponent(it.file);
-  const cur=p.dep?now<(p.arr||p.dep+36e5)+30*6e4:m.date>=today;if(cur)up.push(hero(m,it,p,s,u));else old.unshift(row(m,it,p,s,u))}
- $('#nh').textContent=up.length>1?'Upcoming':'Next flight';
- $('#up1').innerHTML=up.join('')||'<div class="empty"><b>No upcoming flights</b>Send the next OFP to Claude and it will appear here.</div>';
+  const cur=p.dep?now<(p.arr||p.dep+36e5)+30*6e4:m.date>=today;if(cur)up.push(hero(m,it,p,s,u));else old.unshift([m,it,p,s,u])}
+ let lastH='';if(!up.length&&old.length){lastH=hero(...old.shift(),true)}
+ $('#nh').textContent=up.length>1?'Upcoming':up.length?'Next flight':lastH?'Last flight':'Next flight';
+ for(let i=0;i<old.length;i++)old[i]=row(...old[i]);if(lastH)up.push(lastH);
+ $('#up1').innerHTML=(lastH?'':'')+(up.join('')||'<div class="empty"><b>No upcoming flights</b>Send the next OFP to Claude and it will appear here.</div>')+(lastH?'<p class="nx">No upcoming flights yet — send the next OFP to Claude and it will appear here.</p>':'');maps();
  $('#old').innerHTML=old.join('')||'<div class="empty">None.</div>';$('#edb').hidden=!rows.length;
  document.querySelectorAll('button.del').forEach(b=>b.onclick=()=>delF(b.dataset.f,b.dataset.t));
  const hp=$('#hid');if(nh){hp.hidden=false;hp.innerHTML=nh+' deleted flight'+(nh>1?'s':'')+' hidden on this device · <a href="#" id="sh">Show deleted</a>';$('#sh').onclick=async e=>{e.preventDefault();hidS([]);await render(list,online,upd);if(online)cacheAll(list)}}else hp.hidden=true;

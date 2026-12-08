@@ -30,3 +30,8 @@ Flights added before this change have no source copy: re-run `add` for them with
 ## Original OFP
 - `add ... --ofp <package.pdf>` stores the original LIDO package with a new flight; `python3 tools/build_app.py ofp <flight-id> <package.pdf>` attaches it to a flight already in the app. It is sealed like everything else (`f/<id>o.json`).
 - `ofp.html?f=f/<id>.json` shows it with pdf.js (`lib/pdfjs`, Apache 2.0, legacy build for iPad Safari): pages render only near the screen, ＋/− zoom, search across all pages, Share to open it in another app. Works offline.
+
+## Home-screen route map and sky
+- `add ... --spec spec.json` (or `build_app.py spec <flight-id> spec.json` for an existing flight) stores the route waypoints `[lat, lon, EET min]` in the sealed meta (`pts`). The next/last flight card draws them over `lib/world_path.txt` (same projection as the map) and moves the aircraft along them by EET from the takeoff time in the times string.
+- The card's colours follow the sun elevation at the aircraft (before takeoff: departure; after landing: destination): day, low sun, twilight, night with stars.
+- With no upcoming flight, the most recent flight is shown as "Last flight".

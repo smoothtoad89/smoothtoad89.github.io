@@ -126,18 +126,18 @@ async function sat(q, res) {
   if (b.length !== 4 || b.some(isNaN) || b[2] <= b[0] || b[3] <= b[1]) return res.status(400).end();
   b[0] = Math.max(-180, b[0]); b[2] = Math.min(180, b[2]); b[1] = Math.max(-85, b[1]); b[3] = Math.min(85, b[3]);
   w = Math.max(64, Math.min(1600, w)); h = Math.max(64, Math.min(1600, h));
-  const out = new PNGlib({ width: w, height: h }), dx = (b[2] - b[0]) / w, dy = (b[3] - b[1]) / h, used = [], errs = [];
+  const out = new PNGlib({ width: w, height: h }), dx = (b[2] - b[0]) / w, dy = (b[3] - b[1]) / h, used = [], errs = [], sizes = [];
   await Promise.all(ZONES.map(async ([z0, z1, ssp, src]) => {
     const l0 = Math.max(b[0], z0), l1 = Math.min(b[2], z1); if (l1 <= l0) return;
     const c0 = Math.round((l0 - b[0]) / dx), c1 = Math.round((l1 - b[0]) / dx), pw = c1 - c0; if (pw < 2) return;
     let im; try { im = await satPart(src, [b[0] + c0 * dx, b[1], b[0] + c1 * dx, b[3]], pw, h); } catch (e) { errs.push(String(e.message || e)); return; }
-    used.push(src.split(':')[src.startsWith('eum:') ? 2 : 1]);
+    used.push(src.split(':').slice(-2).join(':')); sizes.push([src.split(':')[1], pw, h, im.width, im.height]);
     const grey = src.startsWith('eumgrey:'), cosM = Math.cos(72 * Math.PI / 180);
     for (let y = 0; y < h; y++) {
       const la = b[3] - (y + .5) * dy, cl = Math.cos(la * Math.PI / 180);
       for (let x = 0; x < pw; x++) {
         const lo = b[0] + (c0 + x + .5) * dx; if (cl * Math.cos((lo - ssp) * Math.PI / 180) <= cosM) continue;
-        const i = (y * im.width + x) * 4; if (x >= im.width || im.data[i+3] === 0) continue;
+        const ix = Math.min(im.width - 1, Math.floor(x * im.width / pw)), iy = Math.min(im.height - 1, Math.floor(y * im.height / h)), i = (iy * im.width + ix) * 4; if (im.data[i+3] === 0) continue;
         const R = im.data[i], G = im.data[i+1], B = im.data[i+2]; let c = null;
         if (grey) c = tcol(25 - (R - 21) / 2.96);
         else { const mx = Math.max(R, G, B), mn = Math.min(R, G, B); if (mx > 0 && (mx - mn) / mx * 255 > 60) c = [R, G, B]; }
@@ -145,7 +145,7 @@ async function sat(q, res) {
       }
     }
   }));
-  if (q.debug) return res.status(200).json({ used, errs, w, h, b });
+  if (q.debug) return res.status(200).json({ used, errs, w, h, b, sizes });
   res.setHeader('Content-Type', 'image/png'); res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300');
   res.setHeader('X-Sources', used.join(',')); if (errs.length) res.setHeader('X-Errors', errs.join('; ').slice(0, 300));
   res.setHeader('Access-Control-Expose-Headers', 'X-Source, X-Sources, X-Errors');

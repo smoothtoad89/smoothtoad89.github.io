@@ -11,6 +11,10 @@
     {
       "source": "/pirep",
       "destination": "/api/relay?mode=pirep"
+    },
+    {
+      "source": "/sat",
+      "destination": "/api/relay?mode=sat"
     }
   ],
   "github": {

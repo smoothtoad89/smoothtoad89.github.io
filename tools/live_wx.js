@@ -439,3 +439,6 @@ function rwHtml(a){const c=a.c;if(!RW[c])return'';const lm=LW&&LW.metar[c],met=l
  return h+'</div>'}
 var _rwRF=renderField;renderField=function(){_rwRF();const a=A[sel];if(!a)return;$('#pane').insertAdjacentHTML('beforeend',rwHtml(a));
  clearInterval(RWTIMER);if(RW[a.c]&&navigator.onLine!==false){const c=a.c;if(!RWOBS[c]||Date.now()-RWOBS[c].last>25000)setTimeout(()=>rwPoll(c),50);RWTIMER=setInterval(()=>{if(tab==='field'&&sel===c&&!document.hidden)rwPoll(c);else clearInterval(RWTIMER)},30000)}};
+
+// ---- Airports above traffic: traffic layer sits under the airport labels and pins ----
+(function(){try{gt.parentNode.insertBefore(gtf,gt);const s=document.createElement('style');s.textContent='.lbl{font-weight:700}.tft{opacity:.85}';document.head.appendChild(s)}catch(e){}})();

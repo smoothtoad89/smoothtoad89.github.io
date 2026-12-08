@@ -17,6 +17,10 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,
 #find.on{display:block}#find form{display:flex;gap:8px}#find input{flex:1;font:16px -apple-system,system-ui,sans-serif;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--chip);color:var(--ink)}
 #find button{font:600 15px -apple-system,system-ui,sans-serif;border:0;border-radius:10px;padding:0 14px;background:var(--blue);color:#fff}
 #res{margin-top:6px;font-size:14px}#res a{display:block;padding:8px 4px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}#res a b{color:var(--blue);font-family:var(--mono);margin-right:8px}#res mark{background:#ffe27a;color:#000;border-radius:3px;padding:0 2px}#res p{color:var(--mute);margin:6px 4px}
+#chips{display:flex;gap:6px;overflow-x:auto;padding:6px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));background:var(--bar);border-bottom:1px solid var(--line);scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#chips::-webkit-scrollbar{display:none}#chips:empty{display:none}
+#chips button{flex:none;font:600 13.5px -apple-system,system-ui,sans-serif;border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:99px;padding:7px 13px;cursor:pointer;white-space:nowrap}
+#chips button.on{background:var(--route);border-color:var(--route);color:#fff}
 #pages{padding:12px max(8px,env(safe-area-inset-right)) 40px max(8px,env(safe-area-inset-left));max-width:1100px;margin:0 auto}
 .pg{position:relative;background:#fff;margin:0 auto 12px;box-shadow:0 2px 10px rgba(0,0,0,.18);border-radius:3px;overflow:hidden}
 .pg canvas{display:block;width:100%;height:100%}.pg i{position:absolute;right:8px;bottom:6px;font:600 11px var(--mono);color:#999;font-style:normal}
@@ -29,15 +33,15 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,
  <div class="zb"><button id="zo" aria-label="Zoom out">−</button><button id="zi" aria-label="Zoom in">＋</button></div>
  <button id="fb" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
  <button id="sh" aria-label="Share" hidden><svg viewBox="0 0 24 24"><path d="M12 3v13M7 8l5-5 5 5"/><path d="M5 12v8h14v-8"/></svg></button></div>
-<div id="find"><form id="ff"><input id="q" type="search" placeholder="Search the OFP (e.g. OMAA, ETP, DP, CO NOTAM)" autocomplete="off" autocapitalize="characters"><button>Find</button></form><div id="res"></div></div></div>
+<div id="find"><form id="ff"><input id="q" type="search" placeholder="Search the OFP (e.g. OMAA, ETP, DP, CO NOTAM)" autocomplete="off" autocapitalize="characters"><button>Find</button></form><div id="res"></div></div><div id="chips"></div></div>
 <div id="pages"><p id="msg">Opening the flight plan…</p></div>
 <script src="crypto.js"></script>
 <script type="module">
 const $=s=>document.querySelector(s);const msg=t=>{$('#pages').innerHTML='<p id="msg">'+t+'<br><br><a href="index.html">‹ Flights</a></p>'};
 let pdfjs;try{pdfjs=await import('./lib/pdfjs/pdf.min.js');pdfjs.GlobalWorkerOptions.workerSrc='lib/pdfjs/pdf.worker.min.js'}catch(e){msg('The PDF viewer could not load. Open the app once with a connection so it is saved for offline use.');throw e}
-let doc,buf,name='OFP.pdf',zoom=1;const pages=[],live=new Set(),TXT=[];
+let doc,buf,name='OFP.pdf',zoom=1,BR=false;const pages=[],live=new Set(),TXT=[];
 try{const q=new URLSearchParams(location.search),f=q.get('f');if(!/^f\/[0-9a-f]{16}\.json$/.test(f||''))throw new Error('No flight chosen.');
- const BR=q.get('d')==='brief';const k=await FM.key();const mj=await FM.getJ(f);
+ BR=q.get('d')==='brief';const k=await FM.key();const mj=await FM.getJ(f);
  if(BR&&!mj.pdf){location.replace('flight.html?f='+encodeURIComponent(f)+'&v=brief');throw new Error('Opening the briefing page…')}
  if(!BR&&!mj.ofp)throw new Error('No original flight plan is saved for this flight.');
  buf=await FM.raw(k,(await FM.getJ(BR?mj.pdf:mj.ofp)).body);if(buf==null)throw new Error('This flight is not unlocked for this device (device '+k.id+').');
@@ -65,6 +69,25 @@ async function update(){if(busy){again=true;return}busy=true;do{again=false;let 
  $('#pc').textContent='Page '+cur+' of '+doc.numPages;near.sort((a,b)=>dist(a)-dist(b));for(const o of near)await draw(o)}while(again);busy=false}
 let tmo;const later=()=>{clearTimeout(tmo);tmo=setTimeout(update,80)};
 addEventListener('scroll',later,{passive:true});addEventListener('resize',()=>{layout();later()});
+
+// quick-jump tabs: find each section heading's page and position from the PDF text
+const SECT=BR?[["Weather",/Weather — does it affect/],["Summary",/^1\. Executive summary/],["Risks",/Risk items, highest first/],["Fuel & weights",/^2\. Flight snapshot/],["MEL",/^3\. CDL and MEL/],["Departure",/^4\. Departure weather/],["Arrival",/^5\. Arrival weather/],["En route",/^6\. En-route weather/],["Ladder",/^7\. Diversion ladder/],["Where to go",/Where do I go now/],["Chart",/distance to nearest diversion field/],["DP",/^OFP depressuri[sz]ation decision point/i],["Segments",/^Segment detail/],["NOTAMs",/^8\. NOTAMs/],["Alternates",/^9\. Alternate-by-alternate/],["Appendix",/^11\. Appendix/]]
+ :[["OFP",/^AWY\s+TRM\s+DIST/],["Altn route",/ROUTE TO DESTINATION ALTERNATE/],["Winds",/^CLIMB\s/],["ATC FPL",/^ATC Flight Plan/],["Dispatch",/^Dispatch Information/],["Weather",/LIDO\/WEATHER SERVICE/],["Dep NOTAM",/^DEPARTURE AIRPORT$/],["Dest NOTAM",/^DESTINATION AIRPORT$/],["Altn NOTAM",/^DESTINATION ALTERNATE\(S\)$/],["Enroute apts",/^ENROUTE AIRPORT\(S\)$/],["FIR NOTAM",/^AREA ENROUTE DEPARTURE/],["Charts",null]];
+const CH=[];
+async function findSections(){const found=new Map();
+ for(let i=0;i<pages.length&&found.size<SECT.length;i++){let t;try{t=await pages[i].p.getTextContent()}catch(e){continue}
+  const lines=new Map();for(const it of t.items){const y=Math.round(it.transform[5]);lines.set(y,(lines.get(y)||'')+it.str)}
+  for(const [y,s] of [...lines.entries()].sort((a,b)=>b[0]-a[0])){const str=s.trim();for(const [lab,re] of SECT){if(re&&!found.has(lab)&&re.test(str))found.set(lab,{i,y})}}
+  if(!BR&&i>5&&!found.has('Charts')&&t.items.map(x=>x.str).join(' ').trim().split(/\s+/).length<8)found.set('Charts',{i,y:pages[i].vp.height})
+  if(i%10==9)draw()}
+ draw();function draw(){const el=$('#chips');el.innerHTML='';CH.length=0;
+  for(const [lab] of SECT){const f=found.get(lab);if(!f)continue;CH.push({lab,...f});const b=document.createElement('button');b.textContent=lab;b.onclick=()=>jump(f);el.appendChild(b)}hilite()}}
+function topOf(f){const o=pages[f.i];const frac=Math.max(0,Math.min(1,(o.vp.height-f.y-14)/o.vp.height));return o.d.offsetTop+frac*o.d.clientHeight}
+function jump(f){document.querySelectorAll('.pg.hit').forEach(e=>e.classList.remove('hit'));scrollTo({top:topOf(f)-$('.hd').offsetHeight-6,left:0});later()}
+function hilite(){const y=scrollY+$('.hd').offsetHeight+30;let cur=-1,best=-1;CH.forEach((c,k)=>{const t=topOf(c);if(t<=y&&t>best){best=t;cur=k}});
+ const bs=[...document.querySelectorAll('#chips button')];bs.forEach((b,k)=>b.classList.toggle('on',k===cur));if(bs[cur]){const el=$('#chips'),b=bs[cur];if(b.offsetLeft<el.scrollLeft||b.offsetLeft+b.offsetWidth>el.scrollLeft+el.clientWidth)el.scrollTo({left:b.offsetLeft-12,behavior:'smooth'})}}
+addEventListener('scroll',()=>{clearTimeout(window._hl);window._hl=setTimeout(hilite,120)},{passive:true});
+setTimeout(findSections,300);
 layout();update();
 function setZoom(z){const n=+($('#pc').textContent.match(/\d+/)||[1])[0];zoom=Math.max(1,Math.min(3,z));layout();goto(n,false);later()}
 $('#zi').onclick=()=>setZoom(zoom+0.5);$('#zo').onclick=()=>setZoom(zoom-0.5);

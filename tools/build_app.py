@@ -70,8 +70,8 @@ b.onclick=async function(){b.textContent='Preparing\u2026';try{var k=await FM.ke
 if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]})}else{location.href=URL.createObjectURL(f)}}catch(e){if(e&&e.name!=='AbortError')alert('Could not open the PDF: '+(e.message||e))}b.textContent='Share / save PDF'}})();</script>'''
     return h.replace('</body>',js+'</body>',1)
 args=sys.argv[1:];opt={}
-while '--brief' in args or '--chart' in args or '--pdf' in args:
-    for o in ('--brief','--chart','--pdf'):
+while any(o in args for o in ('--brief','--chart','--pdf','--ofp')):
+    for o in ('--brief','--chart','--pdf','--ofp'):
         if o in args:i=args.index(o);opt[o]=args[i+1];del args[i:i+2]
 sys.argv=[sys.argv[0]]+args
 cmd=sys.argv[1]
@@ -83,16 +83,27 @@ if cmd=='add':
     open(P+'/'+fid+'.html','w',encoding='utf-8').write(page(src,date))
     old=plain.get(fid,{})
     plain[fid]={"file":f,"meta":{"title":title,"date":date,"route":route,"times":times}}
-    for k in ('brief','pdf','pdfname'):
+    for k in ('brief','pdf','pdfname','ofp','ofpname'):
         if k in old:plain[fid][k]=old[k]
-    if old.get('meta',{}).get('brief'):plain[fid]['meta']['brief']=True
+    for k in ('brief','ofp'):
+        if old.get('meta',{}).get(k):plain[fid]['meta'][k]=True
     if '--brief' in opt:
         open(P+'/'+fid+'.brief.html','w',encoding='utf-8').write(brief_page(opt['--brief'],opt.get('--chart')))
         plain[fid]['brief']=f.replace('.json','b.json');plain[fid]['meta']['brief']=True
     if '--pdf' in opt:
         open(P+'/'+fid+'.pdf','wb').write(open(opt['--pdf'],'rb').read())
         plain[fid]['pdf']=f.replace('.json','p.json');plain[fid]['pdfname']=os.path.basename(opt['--pdf'])
+    if '--ofp' in opt:
+        shutil.copyfile(opt['--ofp'],P+'/'+fid+'.ofp.pdf')
+        plain[fid]['ofp']=f.replace('.json','o.json');plain[fid]['ofpname']=re.sub(r'^[0-9a-f]{8}-','',os.path.basename(opt['--ofp']));plain[fid]['meta']['ofp']=True
     json.dump(plain,open(P+'/index.json','w'),indent=1,ensure_ascii=False)
+elif cmd=='ofp':
+    # attach the original OFP package to a flight already in the app: ofp <fid> <path.pdf>
+    fid,src=sys.argv[2],sys.argv[3]
+    if fid not in plain:sys.exit('no such flight: '+fid)
+    shutil.copyfile(src,P+'/'+fid+'.ofp.pdf');v=plain[fid]
+    v['ofp']=v['file'].replace('.json','o.json');v['ofpname']=re.sub(r'^[0-9a-f]{8}-','',os.path.basename(src));v['meta']['ofp']=True
+    json.dump(plain,open(P+'/index.json','w'),indent=1,ensure_ascii=False);print('ofp attached to',fid)
 elif cmd=='rebuild':
     # re-run page() so changes to live_wx.js / the page wrapper reach every flight held in plaintext
     for fid,v in plain.items():
@@ -104,9 +115,9 @@ elif cmd=='remove':
     key=sys.argv[2];fid=next((k for k,v in plain.items() if k==key or v['file']==key),None)
     if not fid:sys.exit('no such flight: '+key+' (have: '+', '.join(plain)+')')
     v=plain.pop(fid)
-    for f in (v['file'],v.get('brief'),v.get('pdf')):
+    for f in (v['file'],v.get('brief'),v.get('pdf'),v.get('ofp')):
         if f and os.path.exists(R+'/'+f):os.remove(R+'/'+f)
-    for ext in ('.html','.src.html','.brief.html','.pdf'):
+    for ext in ('.html','.src.html','.brief.html','.pdf','.ofp.pdf'):
         if os.path.exists(P+'/'+fid+ext):os.remove(P+'/'+fid+ext)
     json.dump(plain,open(P+'/index.json','w'),indent=1,ensure_ascii=False);print('removed',fid)
 elif cmd=='config':
@@ -126,6 +137,8 @@ for fid,v in plain.items():
         json.dump({"body":seal(open(P+'/'+fid+'.brief.html','rb').read())},open(R+'/'+v['brief'],'w'));mj['brief']=v['brief'];extra.append(v['brief'])
     if v.get('pdf') and os.path.exists(P+'/'+fid+'.pdf'):
         json.dump({"body":seal(open(P+'/'+fid+'.pdf','rb').read())},open(R+'/'+v['pdf'],'w'));mj['pdf']=v['pdf'];mj['pdfname']=v.get('pdfname','Briefing.pdf');extra.append(v['pdf'])
+    if v.get('ofp') and os.path.exists(P+'/'+fid+'.ofp.pdf'):
+        json.dump({"body":seal(open(P+'/'+fid+'.ofp.pdf','rb').read())},open(R+'/'+v['ofp'],'w'));mj['ofp']=v['ofp'];mj['ofpname']=v.get('ofpname','OFP.pdf');extra.append(v['ofp'])
     json.dump(mj,open(R+'/'+v['file'],'w'))
     items.append({"file":v['file'],"extra":extra,"meta":seal(json.dumps(v['meta'],ensure_ascii=False).encode())})
 out={"updated":datetime.datetime.now(datetime.UTC).strftime('%Y-%m-%dT%H:%MZ'),"items":items}

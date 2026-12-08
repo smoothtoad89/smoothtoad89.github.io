@@ -26,3 +26,7 @@ Flights added before this change have no source copy: re-run `add` for them with
 ## Deleting flights
 - **On a device:** each flight card has a **Delete** button. It hides the flight on that device only and removes its saved map, briefing and PDF from the device. "Show deleted" under the list brings them back (they download again on the next update). Hidden flights are kept in `localStorage` (`fm_hidden`).
 - **From the site, for everyone:** `python3 tools/build_app.py remove <flight-id | f/xxxx.json>` deletes the encrypted files and the plaintext copies, then rebuilds `flights.json`. Old versions stay in git history (encrypted).
+
+## Original OFP
+- `add ... --ofp <package.pdf>` stores the original LIDO package with a new flight; `python3 tools/build_app.py ofp <flight-id> <package.pdf>` attaches it to a flight already in the app. It is sealed like everything else (`f/<id>o.json`).
+- `ofp.html?f=f/<id>.json` shows it with pdf.js (`lib/pdfjs`, Apache 2.0, legacy build for iPad Safari): pages render only near the screen, ＋/− zoom, search across all pages, Share to open it in another app. Works offline.

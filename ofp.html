@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head><script>try{var t=localStorage.getItem('fm_theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>OFP · Flight Maps</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{--bg:#d9dcd6;--bar:#fff;--ink:#16202a;--mute:#6b7580;--line:#dfe2dc;--blue:#0a6cd6;--route:#c4127e;--chip:#f2f3ef;--mono:ui-monospace,"SF Mono",Menlo,monospace;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0a0d10;--bar:#181d23;--ink:#e6e9ec;--mute:#8f99a3;--line:#262d35;--chip:#20262d;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0a0d10;--bar:#181d23;--ink:#e6e9ec;--mute:#8f99a3;--line:#262d35;--chip:#20262d;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,system-ui,sans-serif}
+.hd{position:sticky;top:0;z-index:5}.bar{display:flex;align-items:center;gap:8px;background:var(--bar);border-bottom:1px solid var(--line);padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left))}
+.bar a,.bar button{font:600 15px -apple-system,system-ui,sans-serif;color:var(--blue);text-decoration:none;background:var(--chip);border:0;border-radius:10px;min-height:40px;padding:0 12px;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.bar svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tt{flex:1;min-width:0;text-align:center}.tt b{display:block;font:800 15px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tt span{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+#find{display:none;background:var(--bar);border-bottom:1px solid var(--line);padding:8px 12px;max-height:50vh;overflow:auto}
+#find.on{display:block}#find form{display:flex;gap:8px}#find input{flex:1;font:16px -apple-system,system-ui,sans-serif;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--chip);color:var(--ink)}
+#find button{font:600 15px -apple-system,system-ui,sans-serif;border:0;border-radius:10px;padding:0 14px;background:var(--blue);color:#fff}
+#res{margin-top:6px;font-size:14px}#res a{display:block;padding:8px 4px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}#res a b{color:var(--blue);font-family:var(--mono);margin-right:8px}#res mark{background:#ffe27a;color:#000;border-radius:3px;padding:0 2px}#res p{color:var(--mute);margin:6px 4px}
+#pages{padding:12px max(8px,env(safe-area-inset-right)) 40px max(8px,env(safe-area-inset-left));max-width:1100px;margin:0 auto}
+.pg{position:relative;background:#fff;margin:0 auto 12px;box-shadow:0 2px 10px rgba(0,0,0,.18);border-radius:3px;overflow:hidden}
+.pg canvas{display:block;width:100%;height:100%}.pg i{position:absolute;right:8px;bottom:6px;font:600 11px var(--mono);color:#999;font-style:normal}
+.pg.hit{outline:3px solid var(--route);outline-offset:2px}
+#msg{text-align:center;color:var(--mute);padding:40px 20px}#msg a{color:var(--blue)}
+.zb{display:flex;gap:6px}
+</style></head><body>
+<div class="hd"><div class="bar"><a href="index.html"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>Flights</a>
+ <div class="tt"><b id="ttl">OFP</b><span id="pc">Loading…</span></div>
+ <div class="zb"><button id="zo" aria-label="Zoom out">−</button><button id="zi" aria-label="Zoom in">＋</button></div>
+ <button id="fb" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
+ <button id="sh" aria-label="Share" hidden><svg viewBox="0 0 24 24"><path d="M12 3v13M7 8l5-5 5 5"/><path d="M5 12v8h14v-8"/></svg></button></div>
+<div id="find"><form id="ff"><input id="q" type="search" placeholder="Search the OFP (e.g. OMAA, ETP, DP, CO NOTAM)" autocomplete="off" autocapitalize="characters"><button>Find</button></form><div id="res"></div></div></div>
+<div id="pages"><p id="msg">Opening the flight plan…</p></div>
+<script src="crypto.js"></script>
+<script type="module">
+const $=s=>document.querySelector(s);const msg=t=>{$('#pages').innerHTML='<p id="msg">'+t+'<br><br><a href="index.html">‹ Flights</a></p>'};
+let pdfjs;try{pdfjs=await import('./lib/pdfjs/pdf.min.js');pdfjs.GlobalWorkerOptions.workerSrc='lib/pdfjs/pdf.worker.min.js'}catch(e){msg('The PDF viewer could not load. Open the app once with a connection so it is saved for offline use.');throw e}
+let doc,buf,name='OFP.pdf',zoom=1;const pages=[],live=new Set(),TXT=[];
+try{const q=new URLSearchParams(location.search),f=q.get('f');if(!/^f\/[0-9a-f]{16}\.json$/.test(f||''))throw new Error('No flight chosen.');
+ const k=await FM.key();const mj=await FM.getJ(f);if(!mj.ofp)throw new Error('No original flight plan is saved for this flight.');
+ buf=await FM.raw(k,(await FM.getJ(mj.ofp)).body);if(buf==null)throw new Error('This flight is not unlocked for this device (device '+k.id+').');
+ name=mj.ofpname||'OFP.pdf';const m=name.match(/^EK\.?(\d+)\.(\d\d[A-Za-z]{3}\d{4})\.([A-Z]{3})\.([A-Z]{3})/);
+ $('#ttl').textContent=m?'EK'+m[1]+' '+m[3]+'–'+m[4]+' · OFP':'Original flight plan';document.title=$('#ttl').textContent;
+ doc=await pdfjs.getDocument({data:new Uint8Array(buf.slice(0)),isEvalSupported:false}).promise;
+}catch(e){msg(String(e.message||e));throw e}
+if(navigator.canShare)$('#sh').hidden=false;
+$('#sh').onclick=async()=>{const fl=new File([buf],name,{type:'application/pdf'});try{if(navigator.canShare&&navigator.canShare({files:[fl]}))await navigator.share({files:[fl]});else location.href=URL.createObjectURL(fl)}catch(e){}};
+// page boxes sized from each page's own shape, rendered only near the screen
+const box=$('#pages');box.innerHTML='';
+for(let i=1;i<=doc.numPages;i++){const p=await doc.getPage(i);const vp=p.getViewport({scale:1});const d=document.createElement('div');d.className='pg';d.dataset.n=i;d.dataset.w=vp.width;d.dataset.h=vp.height;d.innerHTML='<i>'+i+'</i>';box.appendChild(d);pages.push({d,p,vp,c:null,at:0})}
+function layout(){const W=Math.min(box.clientWidth-16,1084)*zoom;for(const o of pages){o.d.style.width=W+'px';o.d.style.height=(W*o.vp.height/o.vp.width)+'px'}box.style.maxWidth=zoom>1?'none':'1100px'}
+async function draw(o){const W=o.d.clientWidth;const want=Math.min(W*Math.min(devicePixelRatio||1,2)*1.4/o.vp.width,Math.sqrt((zoom>1?12e6:6e6)/(o.vp.width*o.vp.height)));
+ if(o.c&&Math.abs(o.at-want)<0.01)return;o.at=want;const c=document.createElement('canvas');const v=o.p.getViewport({scale:want});c.width=Math.floor(v.width);c.height=Math.floor(v.height);
+ try{await o.p.render({canvasContext:c.getContext('2d'),viewport:v}).promise}catch(e){return}if(o.at!==want)return;
+ if(o.c)o.c.remove();o.c=c;o.d.insertBefore(c,o.d.firstChild);live.add(o);
+ const MX=zoom>1?3:6;if(live.size>MX){const far=[...live].filter(x=>x!==o).sort((a,b)=>dist(b)-dist(a));for(const x of far.slice(0,live.size-MX)){x.c.width=0;x.c.remove();x.c=null;x.at=0;live.delete(x)}}}
+const dist=o=>{const r=o.d.getBoundingClientRect();return Math.abs(r.top+r.height/2-innerHeight/2)};
+let busy=false,again=false;
+async function update(){if(busy){again=true;return}busy=true;do{again=false;let cur=1;const near=[];
+ for(const o of pages){const r=o.d.getBoundingClientRect();if(r.bottom>-innerHeight&&r.top<innerHeight*2)near.push(o);if(r.top<innerHeight/2)cur=+o.d.dataset.n}
+ $('#pc').textContent='Page '+cur+' of '+doc.numPages;near.sort((a,b)=>dist(a)-dist(b));for(const o of near)await draw(o)}while(again);busy=false}
+let tmo;const later=()=>{clearTimeout(tmo);tmo=setTimeout(update,80)};
+addEventListener('scroll',later,{passive:true});addEventListener('resize',()=>{layout();later()});
+layout();update();
+function setZoom(z){const n=+($('#pc').textContent.match(/\d+/)||[1])[0];zoom=Math.max(1,Math.min(3,z));layout();goto(n,false);later()}
+$('#zi').onclick=()=>setZoom(zoom+0.5);$('#zo').onclick=()=>setZoom(zoom-0.5);
+function goto(n,mark=true){const o=pages[n-1];if(!o)return;scrollTo({top:o.d.offsetTop-$('.hd').offsetHeight-8,left:0});if(mark){document.querySelectorAll('.pg.hit').forEach(e=>e.classList.remove('hit'));o.d.classList.add('hit')}later()}
+// search across the text of every page
+$('#fb').onclick=()=>{const f=$('#find');f.classList.toggle('on');if(f.classList.contains('on'))$('#q').focus()};
+async function text(i){if(TXT[i]==null){const t=await pages[i].p.getTextContent();TXT[i]=t.items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('')}return TXT[i]}
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
+$('#ff').onsubmit=async e=>{e.preventDefault();const q=$('#q').value.trim();const r=$('#res');if(!q){r.innerHTML='';return}r.innerHTML='<p>Searching…</p>';
+ const re=new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi');const out=[];let n=0;
+ for(let i=0;i<pages.length;i++){const t=(await text(i)).replace(/\s+/g,' ');let m;re.lastIndex=0;let k=0;while((m=re.exec(t))&&k<3){k++;n++;const a=Math.max(0,m.index-40),b=Math.min(t.length,m.index+m[0].length+50);
+  out.push(`<a href="#" data-p="${i+1}"><b>p.${i+1}</b>${esc(t.slice(a,m.index))}<mark>${esc(m[0])}</mark>${esc(t.slice(m.index+m[0].length,b))}</a>`)}if(out.length>=80)break}
+ r.innerHTML=out.length?`<p>${n} match${n>1?'es':''}${out.length>=80?' (first 80)':''}. Tap one to jump to the page.</p>`+out.join(''):'<p>No matches.</p>';
+ r.querySelectorAll('a').forEach(a=>a.onclick=ev=>{ev.preventDefault();$('#find').classList.remove('on');goto(+a.dataset.p)})};
+</script></body></html>

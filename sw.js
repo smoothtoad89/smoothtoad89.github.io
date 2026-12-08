@@ -1,6 +1,6 @@
 // Flight Maps service worker: network first (new flights and fixes arrive when online), cache fallback (offline in flight).
 const C='flightmaps-v5'; // v5.1 pages always revalidated
-const CORE=['./','index.html','flight.html','crypto.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','flights.json'];
+const CORE=['./','index.html','flight.html','crypto.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','flights.json','ofp.html','lib/pdfjs/pdf.min.js','lib/pdfjs/pdf.worker.min.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!==C).map(n=>caches.delete(n)))).then(()=>self.clients.claim()))});
 const timeout=ms=>new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms));

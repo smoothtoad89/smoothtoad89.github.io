@@ -75,13 +75,31 @@ h1{font-size:27px;letter-spacing:-.02em;margin:0;line-height:1.1}
 .ra{display:flex;gap:6px;flex:none}.ra a{min-height:40px;padding:0 13px;border-radius:11px;background:var(--chip);color:var(--blue);font-weight:700;font-size:14px;text-decoration:none;display:flex;align-items:center}
 .editing .ra a{display:none}
 #hid{color:var(--mute);font-size:14px;text-align:center;margin:6px 0}#hid a{color:var(--blue);font-weight:600}
+
+#bg{position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--bg);transition:background .8s}
+#bg svg{position:absolute;inset:0;width:100%;height:100%}
+body[data-sky=sky-day] #bg{background:linear-gradient(180deg,#cadff4 0%,#e3edf6 45%,#eef1ef 100%)}
+body[data-sky=sky-gold] #bg{background:linear-gradient(180deg,#e3d6ee 0%,#f3dfd3 50%,#f2ede8 100%)}
+body[data-sky=sky-twi] #bg{background:linear-gradient(180deg,#d6d4ee 0%,#e6dfee 50%,#eeedf1 100%)}
+body[data-sky=sky-night] #bg{background:linear-gradient(180deg,#d0d7e6 0%,#e2e6ee 50%,#edeff2 100%)}
+html.dk body[data-sky=sky-day] #bg{background:linear-gradient(180deg,#0b2a52 0%,#0d1b30 60%,#0b121c 100%)}
+html.dk body[data-sky=sky-gold] #bg{background:linear-gradient(180deg,#191b3d 0%,#2b1c36 55%,#1d1218 100%)}
+html.dk body[data-sky=sky-twi] #bg{background:linear-gradient(180deg,#0b0f2a 0%,#181534 60%,#120e1e 100%)}
+html.dk body[data-sky=sky-night] #bg{background:radial-gradient(130% 90% at 50% 0%,#14213f 0%,#070c19 60%,#04070e 100%)}
+html.dk body[data-sky=sky-night] #bg:after,html.dk body[data-sky=sky-twi] #bg:after{content:"";position:absolute;inset:0;opacity:.6;animation:tw 6s ease-in-out infinite alternate;
+ background-image:radial-gradient(1px 1px at 4% 8%,#fff,transparent),radial-gradient(1px 1px at 14% 26%,#fff,transparent),radial-gradient(1.3px 1.3px at 24% 6%,#fff,transparent),radial-gradient(1px 1px at 33% 40%,#cfe0ff,transparent),radial-gradient(1px 1px at 46% 14%,#fff,transparent),radial-gradient(1.3px 1.3px at 58% 30%,#fff,transparent),radial-gradient(1px 1px at 67% 9%,#fff,transparent),radial-gradient(1px 1px at 79% 22%,#cfe0ff,transparent),radial-gradient(1.4px 1.4px at 90% 5%,#fff,transparent),radial-gradient(1px 1px at 97% 35%,#fff,transparent),radial-gradient(1px 1px at 8% 62%,#fff,transparent),radial-gradient(1px 1px at 38% 70%,#fff,transparent),radial-gradient(1.2px 1.2px at 62% 58%,#fff,transparent),radial-gradient(1px 1px at 86% 72%,#fff,transparent),radial-gradient(1px 1px at 20% 88%,#cfe0ff,transparent),radial-gradient(1px 1px at 74% 92%,#fff,transparent)}
+html.dk body[data-sky=sky-twi] #bg:after{opacity:.3}
+body[data-sky] .row,body[data-sky] details.help,body[data-sky] .pill,body[data-sky] .ib button{background:rgba(255,255,255,.78);-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3)}
+html.dk body[data-sky] .row,html.dk body[data-sky] details.help,html.dk body[data-sky] .pill,html.dk body[data-sky] .ib button{background:rgba(24,30,40,.62)}
+.hero.sky-day{box-shadow:0 18px 50px rgba(30,100,190,.38)}.hero.sky-gold{box-shadow:0 18px 50px rgba(200,100,90,.36)}.hero.sky-twi{box-shadow:0 18px 50px rgba(90,60,140,.38)}.hero.sky-night{box-shadow:0 18px 50px rgba(10,20,50,.45)}
+html.dk .hero{box-shadow:0 0 0 1px rgba(255,255,255,.08),0 18px 50px rgba(0,0,0,.5)}
 details.help{background:var(--card);border-radius:16px;margin-top:26px;box-shadow:var(--sh);font-size:14px}
 details.help summary{padding:14px 16px;font-weight:700;cursor:pointer;list-style:none;display:flex;justify-content:space-between}details.help summary:after{content:"＋";color:var(--mute)}details.help[open] summary:after{content:"－"}
 details.help ul{margin:0;padding:0 16px 12px 34px}details.help li{margin:6px 0;color:var(--mute)}.ok{color:var(--ok);font-weight:600}
 #setup{background:var(--card);border-radius:16px;padding:14px 16px;margin:12px 0;border-left:5px solid var(--blue);box-shadow:var(--sh);font-size:14px}
 #setup button{background:var(--chip);color:var(--blue);padding:10px 14px;border-radius:10px;margin-top:6px}
 @media(max-width:520px){.rt{gap:8px}.tm{grid-template-columns:repeat(2,1fr)}.ra a{padding:0 10px}}
-</style></head><body><div class="wrap" id="wrap">
+</style></head><body><div id="bg"><svg id="bgm" preserveAspectRatio="xMidYMid slice"></svg></div><div class="wrap" id="wrap">
 <div class="top"><div class="logo"><svg viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg></div>
  <div><h1>Flight Maps</h1><div class="clk" id="clk"></div></div>
  <div class="ib"><button id="thb" aria-label="Theme"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></button><button id="up" aria-label="Update now"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 4v5h-5"/></svg></button></div></div>
@@ -153,7 +171,20 @@ function skyUpd(hero){const w=hero.querySelector('.rmap');if(!w)return;const pts
  const p=posAt(pts,dep,now)||{la:pts[0][0],lo:pts[0][1]};const el=sunEl(p.la,p.lo,now),[c,t]=sky(el);
  hero.classList.remove('sky-day','sky-gold','sky-twi','sky-night');hero.classList.add(c);const b=hero.querySelector('.sun');
  const air=dep&&now>=dep&&now<(+hero.dataset.arr||0);if(b)b.textContent=t+' '+(air?'at aircraft':now<dep?'at '+(hero.dataset.from||'departure'):'at '+(hero.dataset.to||'destination'))+' · sun '+(el>=0?'+':'−')+Math.abs(el).toFixed(0)+'°'}
-async function maps(){if(!document.querySelector('.rmap'))return;await world();document.querySelectorAll('.hero').forEach(hh=>{skyUpd(hh);drawMap(hh)})}
+
+function isDark(){const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme:dark)').matches}
+function dkSet(){document.documentElement.classList.toggle('dk',isDark());bgDraw()}
+try{matchMedia('(prefers-color-scheme:dark)').addEventListener('change',dkSet)}catch(e){}
+let ROUTES=[];
+function bgDraw(){const s=$('#bgm');if(!s||!WLD)return;const dk=isDark();const R=ROUTES.map(r=>r.map(p=>PJ(p[0],p[1])));
+ let x0=-1760,x1=1300,y0=-800,y1=600;if(R.length){const a=R.flat();x0=Math.min(...a.map(p=>p[0]));x1=Math.max(...a.map(p=>p[0]));y0=Math.min(...a.map(p=>p[1]));y1=Math.max(...a.map(p=>p[1]));
+  const w=Math.max(x1-x0,500),hh=Math.max(y1-y0,300),cx=(x0+x1)/2,cy=(y0+y1)/2;x0=cx-w*1.3;x1=cx+w*1.3;y0=cy-hh*1.3;y1=cy+hh*1.3}
+ const pl=a=>a.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+ s.setAttribute('viewBox',`${x0} ${y0} ${x1-x0} ${y1-y0}`);
+ s.innerHTML=`<use href="#wld" fill="${dk?'rgba(255,255,255,.035)':'rgba(20,40,70,.045)'}" stroke="${dk?'rgba(255,255,255,.07)':'rgba(20,40,70,.09)'}" stroke-width="0.7" vector-effect="non-scaling-stroke"/>`+
+  R.map(a=>`<polyline points="${pl(a)}" fill="none" stroke="${dk?'rgba(255,79,174,.30)':'rgba(196,18,126,.22)'}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linecap="round"/><circle cx="${a[0][0]}" cy="${a[0][1]}" r="${(x1-x0)/400}" fill="${dk?'rgba(255,255,255,.35)':'rgba(196,18,126,.35)'}"/><circle cx="${a[a.length-1][0]}" cy="${a[a.length-1][1]}" r="${(x1-x0)/400}" fill="${dk?'rgba(255,255,255,.35)':'rgba(196,18,126,.35)'}"/>`).join('')}
+async function maps(){await world();document.querySelectorAll('.hero').forEach(hh=>{skyUpd(hh);drawMap(hh)});bodySky();dkSet()}
+function bodySky(){const f=document.querySelector('.hero');const c=f&&['sky-day','sky-gold','sky-twi','sky-night'].find(k=>f.classList.contains(k));if(c)document.body.dataset.sky=c;else delete document.body.dataset.sky}
 addEventListener('resize',()=>maps());
 const hm=ms=>{ms=Math.max(0,ms);const h=Math.floor(ms/36e5),m=Math.floor(ms%36e5/6e4);return h>=48?Math.round(h/24)+' days':h?h+' h '+String(m).padStart(2,'0')+' m':m+' min'};
 const z=ms=>{const d=new Date(ms);return String(d.getUTCHours()).padStart(2,'0')+String(d.getUTCMinutes()).padStart(2,'0')};
@@ -164,7 +195,7 @@ function tick(){const now=Date.now(),d=new Date(now);
  const loc=d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',hour12:false});
  $('#clk').innerHTML=`<b>${z(now).slice(0,2)}:${z(now).slice(2)}Z</b> · local ${loc}`;
  document.querySelectorAll('[data-dep]').forEach(e=>{const p={dep:+e.dataset.dep,arr:+e.dataset.arr||null};const [c,t]=status(p,now);const s=e.querySelector('.stt');if(s){s.className='stt '+c;s.textContent=t}
-  const f=prog(p,now),pl=e.querySelector('.trk span'),dn=e.querySelector('.trk .done');if(pl){pl.style.left=(f*100)+'%';dn.style.width=(f*100)+'%'}});if(WLD)document.querySelectorAll('.hero').forEach(hh=>{skyUpd(hh);drawMap(hh)})}
+  const f=prog(p,now),pl=e.querySelector('.trk span'),dn=e.querySelector('.trk .done');if(pl){pl.style.left=(f*100)+'%';dn.style.width=(f*100)+'%'}});if(WLD){document.querySelectorAll('.hero').forEach(hh=>{skyUpd(hh);drawMap(hh)});bodySky()}}
 function hero(m,it,p,s,u,last){const now=Date.now();const [c,t]=status(p,now);const f=prog(p,now);const pts=Array.isArray(m.pts)&&m.pts.length>1?m.pts:null;
  return `<div class="hero${last?' last':''}" ${p.dep?`data-dep="${p.dep}" data-arr="${p.arr||''}"`:''} data-from="${esc(p.from)}" data-to="${esc(p.to)}"><div class="hh"><span class="fn">${esc(p.fn)}</span><span class="ac">${esc(p.ac)}</span>${t?`<span class="stt ${c}">${t}</span>`:''}</div>${pts?`<div class="rmapw"><div class="rmap" data-pts="${esc(JSON.stringify(pts))}"><svg preserveAspectRatio="xMidYMid meet"></svg></div><span class="sun"></span></div>`:''}
  ${p.from&&p.to?`<div class="rt"><div class="ap"><b>${esc(p.from)}</b><span>${esc(p.fc)}</span></div><div class="trk"><div class="done" style="width:${f*100}%"></div><span style="position:absolute;left:${f*100}%;top:0">${PLANE}</span></div><div class="ap r"><b>${esc(p.to)}</b><span>${esc(p.tc)}</span></div></div>`:`<div class="rt"><div class="ap"><b style="font-size:24px">${esc(m.title)}</b><span>${esc(m.route)}</span></div></div>`}
@@ -176,6 +207,7 @@ function row(m,it,p,s,u){return `<div class="row"><div class="dt"><b>${p.dd?Stri
  <div class="ra"><a href="${u}">Map</a>${m.brief?`<a href="${u}&v=brief">Brief</a>`:''}${m.ofp?`<a href="ofp.html?f=${encodeURIComponent(it.file)}">OFP</a>`:''}<button class="del" data-f="${esc(it.file)}" data-t="${esc(m.title)}">Delete</button></div></div>`}
 async function render(list,online,upd){LAST={items:list,online,updated:upd};const H=hidL();let nh=0;const now=Date.now(),today=new Date().toISOString().slice(0,10);const up=[],old=[];let locked=0;const rows=[];
  for(const it of list){if(H.includes(it.file)){nh++;continue}let m=null;try{const t=await FM.open(K,it.meta);if(t)m=JSON.parse(t)}catch(e){}if(!m){locked++;continue}rows.push([m,it,parse(m)])}
+ ROUTES=rows.filter(r=>Array.isArray(r[0].pts)&&r[0].pts.length>1).map(r=>r[0].pts);
  const key=r=>r[2].dep||Date.parse(r[0].date)||0;rows.sort((a,b)=>key(a)-key(b));
  for(const [m,it,p] of rows){const s=await saved(it);const u='flight.html?f='+encodeURIComponent(it.file);
   const cur=p.dep?now<(p.arr||p.dep+36e5)+30*6e4:m.date>=today;if(cur)up.push(hero(m,it,p,s,u));else old.unshift([m,it,p,s,u])}
@@ -195,8 +227,8 @@ async function load(){$('#st').textContent='Checking for updates…';$('#pill').
  try{await render(data.items,online,data.updated)}catch(e){$('#st').textContent='Error: '+(e.message||e)}if(online){await cacheAll(data.items);await render(data.items,true,data.updated)}}
 $('#up').addEventListener('click',async()=>{if('serviceWorker' in navigator){const r=await navigator.serviceWorker.getRegistration();if(r)r.update().catch(()=>{})}load()});
 $('#edb').onclick=()=>{const on=$('#wrap').classList.toggle('editing');$('#edb').textContent=on?'Done':'Edit'};
-$('#thb').onclick=()=>{const cur=document.documentElement.dataset.theme||'';const dark=cur?cur==='dark':matchMedia('(prefers-color-scheme:dark)').matches;const v=dark?'light':'dark';document.documentElement.dataset.theme=v;try{localStorage.setItem('fm_theme',v)}catch(e){}};
-tick();setInterval(tick,15000);
+$('#thb').onclick=()=>{const cur=document.documentElement.dataset.theme||'';const dark=cur?cur==='dark':matchMedia('(prefers-color-scheme:dark)').matches;const v=dark?'light':'dark';document.documentElement.dataset.theme=v;try{localStorage.setItem('fm_theme',v)}catch(e){};dkSet()};
+document.documentElement.classList.toggle('dk',isDark());tick();setInterval(tick,15000);
 (async()=>{try{K=await FM.key()}catch(e){$('#st').textContent='This browser cannot store a device key: '+e.message;return}
  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});load()})();
 </script></body></html>

@@ -66,7 +66,7 @@ const dist=o=>{const r=o.d.getBoundingClientRect();return Math.abs(r.top+r.heigh
 let busy=false,again=false;
 async function update(){if(busy){again=true;return}busy=true;do{again=false;let cur=1;const near=[];
  for(const o of pages){const r=o.d.getBoundingClientRect();if(r.bottom>-innerHeight&&r.top<innerHeight*2)near.push(o);if(r.top<innerHeight/2)cur=+o.d.dataset.n}
- $('#pc').textContent='Page '+cur+' of '+doc.numPages;near.sort((a,b)=>dist(a)-dist(b));for(const o of near)await draw(o)}while(again);busy=false}
+ $('#pc').textContent='Page '+cur+' of '+doc.numPages+' · build 1230';near.sort((a,b)=>dist(a)-dist(b));for(const o of near)await draw(o)}while(again);busy=false}
 let tmo;const later=()=>{clearTimeout(tmo);tmo=setTimeout(update,80)};
 addEventListener('scroll',later,{passive:true});addEventListener('resize',()=>{layout();later()});
 
@@ -74,12 +74,13 @@ addEventListener('scroll',later,{passive:true});addEventListener('resize',()=>{l
 const SECT=BR?[["Weather",/Weather — does it affect/],["Summary",/^1\. Executive summary/],["Risks",/Risk items, highest first/],["Fuel & weights",/^2\. Flight snapshot/],["MEL",/^3\. CDL and MEL/],["Departure",/^4\. Departure weather/],["Arrival",/^5\. Arrival weather/],["En route",/^6\. En-route weather/],["Ladder",/^7\. Diversion ladder/],["Where to go",/Where do I go now/],["Chart",/distance to nearest diversion field/],["DP",/^OFP depressuri[sz]ation decision point/i],["Segments",/^Segment detail/],["NOTAMs",/^8\. NOTAMs/],["Alternates",/^9\. Alternate-by-alternate/],["Appendix",/^11\. Appendix/]]
  :[["OFP",/^AWY\s+TRM\s+DIST/],["Altn route",/ROUTE TO DESTINATION ALTERNATE/],["Winds",/^CLIMB\s/],["ATC FPL",/^ATC Flight Plan/],["Dispatch",/^Dispatch Information/],["Weather",/LIDO\/WEATHER SERVICE/],["Dep NOTAM",/^DEPARTURE AIRPORT$/],["Dest NOTAM",/^DESTINATION AIRPORT$/],["Altn NOTAM",/^DESTINATION ALTERNATE\(S\)$/],["Enroute apts",/^ENROUTE AIRPORT\(S\)$/],["FIR NOTAM",/^AREA ENROUTE DEPARTURE/],["Charts",null]];
 const CH=[];
-async function findSections(){const found=new Map();
+async function findSections(){const found=new Map();try{
  for(let i=0;i<pages.length&&found.size<SECT.length;i++){let t;try{t=await pages[i].p.getTextContent()}catch(e){continue}
   const lines=new Map();for(const it of t.items){const y=Math.round(it.transform[5]);lines.set(y,(lines.get(y)||'')+it.str)}
   for(const [y,s] of [...lines.entries()].sort((a,b)=>b[0]-a[0])){const str=s.trim();for(const [lab,re] of SECT){if(re&&!found.has(lab)&&re.test(str))found.set(lab,{i,y})}}
   if(!BR&&i>5&&!found.has('Charts')&&t.items.map(x=>x.str).join(' ').trim().split(/\s+/).length<8)found.set('Charts',{i,y:pages[i].vp.height})
   if(i%10==9)draw()}
+ }catch(e){$('#chips').innerHTML='<button>Tabs error: '+(e&&e.message||e)+'</button>'}
  draw();function draw(){const el=$('#chips');el.innerHTML='';CH.length=0;
   for(const [lab] of SECT){const f=found.get(lab);if(!f)continue;CH.push({lab,...f});const b=document.createElement('button');b.textContent=lab;b.onclick=()=>jump(f);el.appendChild(b)}hilite()}}
 function topOf(f){const o=pages[f.i];const frac=Math.max(0,Math.min(1,(o.vp.height-f.y-14)/o.vp.height));return o.d.offsetTop+frac*o.d.clientHeight}

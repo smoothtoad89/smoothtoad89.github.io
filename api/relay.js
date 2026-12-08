@@ -145,6 +145,7 @@ async function sat(q, res) {
       }
     }
   }));
+  if (q.debug) return res.status(200).json({ used, errs, w, h, b });
   res.setHeader('Content-Type', 'image/png'); res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300');
   res.setHeader('X-Sources', used.join(',')); if (errs.length) res.setHeader('X-Errors', errs.join('; ').slice(0, 300));
   res.setHeader('Access-Control-Expose-Headers', 'X-Source, X-Sources, X-Errors');

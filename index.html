@@ -136,7 +136,8 @@ details.help ul{margin:0;padding:0 16px 12px 34px}details.help li{margin:6px 0;c
 <div class="sec"><h2 id="nh">Next flight</h2></div><div id="up1"></div>
 <div class="sec"><h2>Earlier</h2><button id="edb" hidden>Edit</button></div><div id="old"></div>
 <p id="hid" hidden></p>
-<details class="help"><summary>Using Flight Maps <span style="font-weight:400;color:var(--mute);font-size:12px">· build 1340</span></summary><ul>
+<div id="refw" hidden><div class="sec"><h2>Reference</h2></div><div id="refs"></div></div>
+<details class="help"><summary>Using Flight Maps <span style="font-weight:400;color:var(--mute);font-size:12px">· build 1410</span></summary><ul>
 <li>Open this app once on Wi-Fi or data before each flight. New flights and fixes download and are saved for offline use (look for <span class="ok">✓ saved offline</span>).</li>
 <li>In flight, GPS works in airplane mode on a cellular iPad. Allow location when asked. If it never gets a fix, check Settings › Privacy &amp; Security › Location Services › Safari Websites › While Using, or use <b>CLK</b> on the map.</li>
 <li>To remove a flight from this device, tap <b>Edit</b> next to Earlier, then <b>Delete</b>. “Show deleted” brings it back.</li>
@@ -248,11 +249,14 @@ async function render(list,online,upd){LAST={items:list,online,updated:upd};cons
  const hp=$('#hid');if(nh){hp.hidden=false;hp.innerHTML=nh+' deleted flight'+(nh>1?'s':'')+' hidden on this device · <a href="#" id="sh">Show deleted</a>';$('#sh').onclick=async e=>{e.preventDefault();hidS([]);await render(list,online,upd);if(online)cacheAll(list)}}else hp.hidden=true;
  if(locked||(!rows.length&&!nh))setup(locked);else $('#setup').hidden=true;
  const pl=$('#pill');pl.className='pill'+(online?'':' off');$('#st').textContent=(online?'Up to date':'Offline — saved flights')+(upd?' · '+upd.slice(11).replace('Z','')+'Z':'');$('#up').classList.remove('spin')}
+async function refsR(refs){const out=[];for(const it of refs||[]){let m=null;try{const t=await FM.open(K,it.meta);if(t)m=JSON.parse(t)}catch(e){}if(!m)continue;const s=await saved(it);
+ out.push(`<div class="row"><div class="mid"><div class="l1"><em style="font-size:15px">${esc(m.title)}</em></div><div class="l2" style="font-size:12.5px;color:var(--mute)">${s?'<span class="ok">✓ saved offline</span>':'Not saved yet'}</div></div><div class="ra"><a href="ofp.html?f=${encodeURIComponent(it.file)}&t=${encodeURIComponent(m.title)}">Open</a></div></div>`)}
+ $('#refs').innerHTML=out.join('');$('#refw').hidden=!out.length}
 async function load(){$('#st').textContent='Checking for updates…';$('#pill').className='pill busy';$('#up').classList.add('spin');let data=null,online=false;
  try{const r=await fetch('flights.json?t='+Date.now(),{cache:'no-store'});if(r.ok){const cp=r.clone();data=await r.json();online=true;try{(await caches.open(C)).put('flights.json',cp)}catch(e){}}}catch(e){}
  if(!data){try{const c=await caches.open(C);const m=await c.match('flights.json');if(m)data=await m.json()}catch(e){}}
  if(!data){$('#st').textContent='No flights saved yet. Open once with a connection.';$('#pill').className='pill off';$('#up').classList.remove('spin');return}
- try{await render(data.items,online,data.updated)}catch(e){$('#st').textContent='Error: '+(e.message||e)}if(online){await cacheAll(data.items);await render(data.items,true,data.updated)}}
+ try{await render(data.items,online,data.updated);await refsR(data.refs)}catch(e){$('#st').textContent='Error: '+(e.message||e)}if(online){await cacheAll(data.items.concat(data.refs||[]));await render(data.items,true,data.updated);await refsR(data.refs)}}
 $('#up').addEventListener('click',async()=>{if('serviceWorker' in navigator){const r=await navigator.serviceWorker.getRegistration();if(r)r.update().catch(()=>{})}load()});
 $('#edb').onclick=()=>{const on=$('#wrap').classList.toggle('editing');$('#edb').textContent=on?'Done':'Edit'};
 $('#thb').onclick=()=>{const cur=document.documentElement.dataset.theme||'';const dark=cur?cur==='dark':matchMedia('(prefers-color-scheme:dark)').matches;const v=dark?'light':'dark';document.documentElement.dataset.theme=v;try{localStorage.setItem('fm_theme',v)}catch(e){};dkSet()};

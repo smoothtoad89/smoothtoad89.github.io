@@ -39,15 +39,16 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,
 <script type="module">
 const $=s=>document.querySelector(s);const msg=t=>{$('#pages').innerHTML='<p id="msg">'+t+'<br><br><a href="index.html">‹ Flights</a></p>'};
 let pdfjs;try{await import('./lib/pdfjs/rs-poly.js');pdfjs=await import('./lib/pdfjs/pdf.min.js');pdfjs.GlobalWorkerOptions.workerSrc='lib/pdfjs/worker-boot.js'}catch(e){msg('The PDF viewer could not load. Open the app once with a connection so it is saved for offline use.');throw e}
-let doc,buf,name='OFP.pdf',zoom=1,BR=false;const pages=[],live=new Set(),TXT=[];
+let doc,buf,name='OFP.pdf',zoom=1,BR=false,RF=false;const pages=[],live=new Set(),TXT=[];
 try{const q=new URLSearchParams(location.search),f=q.get('f');if(!/^f\/[0-9a-f]{16}\.json$/.test(f||''))throw new Error('No flight chosen.');
- BR=q.get('d')==='brief';const k=await FM.key();const mj=await FM.getJ(f);
+ BR=q.get('d')==='brief';const k=await FM.key();const mj=await FM.getJ(f);RF=!!mj.ref;if(RF)BR=false;
  if(BR&&!mj.pdf){location.replace('flight.html?f='+encodeURIComponent(f)+'&v=brief');throw new Error('Opening the briefing page…')}
- if(!BR&&!mj.ofp)throw new Error('No original flight plan is saved for this flight.');
+ if(!BR&&!mj.ofp)throw new Error(RF?'This reference is not saved.':'No original flight plan is saved for this flight.');
  buf=await FM.raw(k,(await FM.getJ(BR?mj.pdf:mj.ofp)).body);if(buf==null)throw new Error('This flight is not unlocked for this device (device '+k.id+').');
  name=(BR?mj.pdfname:mj.ofpname)||(BR?'Briefing.pdf':'OFP.pdf');
  const m=BR?name.match(/^EK(\d+)_([A-Z]{4})-([A-Z]{4})/):name.match(/^EK\.?(\d+)\.(\d\d[A-Za-z]{3}\d{4})\.([A-Z]{3})\.([A-Z]{3})/);
  $('#ttl').textContent=m?'EK'+m[1]+' '+m[BR?2:3]+'–'+m[BR?3:4]+(BR?' · Briefing':' · OFP'):(BR?'Briefing':'Original flight plan');document.title=$('#ttl').textContent;
+ if(RF){const t=(q.get('t')||'Reference').slice(0,60);$('#ttl').textContent=t;document.title=t;$('#q').placeholder='Search (e.g. SLOP, 121.5, deviation, Shanwick)';name=t.replace(/[^\w ]+/g,'').replace(/ +/g,'_')+'.pdf'}
  if(BR){$('#q').placeholder='Search the briefing (e.g. LTFM, SIGMET, DP, FZRA)';const a=document.createElement('a');a.href='flight.html?f='+encodeURIComponent(f);a.textContent='Map';$('.bar .zb').before(a)}
  doc=await pdfjs.getDocument({data:new Uint8Array(buf.slice(0)),isEvalSupported:false}).promise;
 }catch(e){msg(String(e.message||e));throw e}
@@ -66,19 +67,20 @@ const dist=o=>{const r=o.d.getBoundingClientRect();return Math.abs(r.top+r.heigh
 let busy=false,again=false;
 async function update(){if(busy){again=true;return}busy=true;do{again=false;let cur=1;const near=[];
  for(const o of pages){const r=o.d.getBoundingClientRect();if(r.bottom>-innerHeight&&r.top<innerHeight*2)near.push(o);if(r.top<innerHeight/2)cur=+o.d.dataset.n}
- $('#pc').textContent='Page '+cur+' of '+doc.numPages+' · build 1340';near.sort((a,b)=>dist(a)-dist(b));for(const o of near)await draw(o)}while(again);busy=false}
+ $('#pc').textContent='Page '+cur+' of '+doc.numPages+' · build 1410';near.sort((a,b)=>dist(a)-dist(b));for(const o of near)await draw(o)}while(again);busy=false}
 let tmo;const later=()=>{clearTimeout(tmo);tmo=setTimeout(update,80)};
 addEventListener('scroll',later,{passive:true});addEventListener('resize',()=>{layout();later()});
 
 // quick-jump tabs: find each section heading's page and position from the PDF text
-const SECT=BR?[["Weather",/Weather — does it affect/],["Summary",/^1\. Executive summary/],["Risks",/Risk items, highest first/],["Fuel & weights",/^2\. Flight snapshot/],["MEL",/^3\. CDL and MEL/],["Departure",/^4\. Departure weather/],["Arrival",/^5\. Arrival weather/],["En route",/^6\. En-route weather/],["Ladder",/^7\. Diversion ladder/],["Where to go",/Where do I go now/],["Chart",/distance to nearest diversion field/],["DP",/^OFP depressuri[sz]ation decision point/i],["Segments",/^Segment detail/],["NOTAMs",/^8\. NOTAMs/],["Alternates",/^9\. Alternate-by-alternate/],["Appendix",/^11\. Appendix/]]
+const SECT=RF?[["Oceanic QRT",/^12\.4\.1 /],["ICAO contingency",/^12\.4\.2\.1 /],["Wx deviation",/^12\.4\.2\.2 /],["NAT general",/^12\.3\.4\.2\.1 /],["Pre-flight",/^12\.3\.4\.2\.2\.1 /],["Before OCA",/^12\.3\.4\.2\.2\.2 /],["In-flight cont.",/^12\.3\.4\.2\.3 /],["Polar",/^12\.3\.4\.2\.4 /],["NAT westbound",/^12\.3\.4\.2\.5\.1 /],["NAT eastbound",/^12\.3\.4\.2\.5\.2 /]]
+ :BR?[["Weather",/Weather — does it affect/],["Summary",/^1\. Executive summary/],["Risks",/Risk items, highest first/],["Fuel & weights",/^2\. Flight snapshot/],["MEL",/^3\. CDL and MEL/],["Departure",/^4\. Departure weather/],["Arrival",/^5\. Arrival weather/],["En route",/^6\. En-route weather/],["Ladder",/^7\. Diversion ladder/],["Where to go",/Where do I go now/],["Chart",/distance to nearest diversion field/],["DP",/^OFP depressuri[sz]ation decision point/i],["Segments",/^Segment detail/],["NOTAMs",/^8\. NOTAMs/],["Alternates",/^9\. Alternate-by-alternate/],["Appendix",/^11\. Appendix/]]
  :[["OFP",/^AWY\s+TRM\s+DIST/],["Altn route",/ROUTE TO DESTINATION ALTERNATE/],["Winds",/^CLIMB\s/],["ATC FPL",/^ATC Flight Plan/],["Dispatch",/^Dispatch Information/],["Weather",/LIDO\/WEATHER SERVICE/],["Dep NOTAM",/^DEPARTURE AIRPORT$/],["Dest NOTAM",/^DESTINATION AIRPORT$/],["Altn NOTAM",/^DESTINATION ALTERNATE\(S\)$/],["Enroute apts",/^ENROUTE AIRPORT\(S\)$/],["FIR NOTAM",/^AREA ENROUTE DEPARTURE/],["Charts",null]];
 const CH=[];
 async function findSections(){const found=new Map();try{
  let err=null;for(let i=0;i<pages.length&&found.size<SECT.length;i++){let t;try{t=await pages[i].p.getTextContent()}catch(e){err=err||e;continue}
   const lines=new Map();for(const it of t.items){const y=Math.round(it.transform[5]);lines.set(y,(lines.get(y)||'')+it.str)}
   for(const [y,s] of [...lines.entries()].sort((a,b)=>b[0]-a[0])){const str=s.trim();for(const [lab,re] of SECT){if(re&&!found.has(lab)&&re.test(str))found.set(lab,{i,y})}}
-  if(!BR&&i>5&&!found.has('Charts')&&t.items.map(x=>x.str).join(' ').trim().split(/\s+/).length<8)found.set('Charts',{i,y:pages[i].vp.height})
+  if(!BR&&!RF&&i>5&&!found.has('Charts')&&t.items.map(x=>x.str).join(' ').trim().split(/\s+/).length<8)found.set('Charts',{i,y:pages[i].vp.height})
   if(i%10==9)draw()}
  }catch(e){$('#chips').innerHTML='<button>Tabs error: '+(e&&e.message||e)+'</button>'}
  draw();if(!found.size&&err)$('#chips').innerHTML='<button>Tabs error: '+(err.message||err)+'</button>';function draw(){const el=$('#chips');el.innerHTML='';CH.length=0;

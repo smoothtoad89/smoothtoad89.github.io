@@ -130,6 +130,19 @@ elif cmd=='remove':
     for ext in ('.html','.src.html','.brief.html','.pdf','.ofp.pdf'):
         if os.path.exists(P+'/'+fid+ext):os.remove(P+'/'+fid+ext)
     json.dump(plain,open(P+'/index.json','w'),indent=1,ensure_ascii=False);print('removed',fid)
+elif cmd=='ref':
+    # add or replace an offline reference PDF (e.g. OM-C quick-reference pages): ref <name> <title> <path.pdf>
+    name,title,src=sys.argv[2:5];refs=jload(P+'/refs.json',{})
+    f=refs.get(name,{}).get('file') or 'f/%s.json'%secrets.token_hex(8)
+    shutil.copyfile(src,P+'/ref_'+name+'.pdf');refs[name]={"file":f,"title":title}
+    json.dump(refs,open(P+'/refs.json','w'),indent=1,ensure_ascii=False);print('reference',name,'saved')
+elif cmd=='ref-remove':
+    name=sys.argv[2];refs=jload(P+'/refs.json',{});v=refs.pop(name,None)
+    if not v:sys.exit('no such reference: '+name)
+    for fl in (v['file'],v['file'].replace('.json','o.json')):
+        if os.path.exists(R+'/'+fl):os.remove(R+'/'+fl)
+    if os.path.exists(P+'/ref_'+name+'.pdf'):os.remove(P+'/ref_'+name+'.pdf')
+    json.dump(refs,open(P+'/refs.json','w'),indent=1,ensure_ascii=False);print('reference',name,'removed')
 elif cmd=='config':
     k,v=sys.argv[2],sys.argv[3];c=jload(P+'/config.json',{});c[k]=v;json.dump(c,open(P+'/config.json','w'));print('config',k,'set')
 elif cmd=='device':
@@ -151,9 +164,16 @@ for fid,v in plain.items():
         json.dump({"body":seal(open(P+'/'+fid+'.ofp.pdf','rb').read())},open(R+'/'+v['ofp'],'w'));mj['ofp']=v['ofp'];mj['ofpname']=v.get('ofpname','OFP.pdf');extra.append(v['ofp'])
     json.dump(mj,open(R+'/'+v['file'],'w'))
     items.append({"file":v['file'],"extra":extra,"meta":seal(json.dumps(v['meta'],ensure_ascii=False).encode())})
-out={"updated":datetime.datetime.now(datetime.UTC).strftime('%Y-%m-%dT%H:%MZ'),"items":items}
+refl=[]  # offline references: same file shape as a flight's main JSON, so ofp.html opens them (ref:1 marks them)
+for name,v in jload(P+'/refs.json',{}).items():
+    if not os.path.exists(P+'/ref_'+name+'.pdf'):continue
+    o=v['file'].replace('.json','o.json')
+    json.dump({"body":seal(open(P+'/ref_'+name+'.pdf','rb').read())},open(R+'/'+o,'w'))
+    json.dump({"ref":1,"ofp":o,"ofpname":"Reference.pdf"},open(R+'/'+v['file'],'w'))
+    refl.append({"file":v['file'],"extra":[o],"meta":seal(json.dumps({"title":v['title'],"name":name},ensure_ascii=False).encode())})
+out={"updated":datetime.datetime.now(datetime.UTC).strftime('%Y-%m-%dT%H:%MZ'),"items":items,"refs":refl}
 cfgp=P+'/config.json'
 if os.path.exists(cfgp):out['cfg']=seal(open(cfgp,'rb').read())
 elif fl.get('cfg'):out['cfg']=fl['cfg']
 json.dump(out,open(R+'/flights.json','w'),indent=1)
-print('flights:',len(items),'devices:',len(devs['devices']))
+print('flights:',len(items),'refs:',len(refl),'devices:',len(devs['devices']))

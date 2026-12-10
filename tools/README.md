@@ -45,3 +45,9 @@ Flights added before this change have no source copy: re-run `add` for them with
 - Quick-jump tabs under the viewer bar find each section heading in the PDF text (briefing sections; OFP, ATC FPL, dispatch, weather, NOTAM groups and charts in the package) and highlight the section you are reading.
 - The Briefing buttons (home cards, rows, and "Briefing ›" on the map) open the briefing **PDF** in the same pdf.js viewer: `ofp.html?f=f/<id>.json&d=brief`. Flights without a stored PDF fall back to the HTML briefing page (`flight.html?...&v=brief`).
 - pdf.js 6 extracts text with `for await` over a ReadableStream, which iPad Safari does not support. `lib/pdfjs/rs-poly.js` adds it (loaded before pdf.js, and in the worker via `lib/pdfjs/worker-boot.js`). Without it, search and the quick-jump tabs fail on the iPad only.
+
+## Offline references
+Reference PDFs (e.g. the OM-C oceanic / NAT contingency pages) appear under **Reference** on the home screen and open in the same viewer as the OFP, with search and section tabs, and are saved for offline use. They are encrypted per device like flights.
+- Add or replace: `python3 tools/build_app.py ref <name> "<title>" <file.pdf>` (plaintext kept in the plaintext folder as `ref_<name>.pdf`, index in `refs.json`).
+- Remove: `python3 tools/build_app.py ref-remove <name>`.
+- The section tabs for references are the OM-C heading regexes in `ofp.html` (`RF?[...]`).

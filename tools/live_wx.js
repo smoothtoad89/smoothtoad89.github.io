@@ -166,7 +166,7 @@ function zbBtn(id,txt,title,fn){const zb=document.querySelector('.zb');if(!zb)re
 function lsGet(k,d){try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 (function(){const s=document.createElement('style');s.textContent=`
-#ntb.on,#dvb.on,#repb.on,#dardb.on{background:#0a84ff;color:#fff;border-color:#0a84ff}
+#dvb.on,#repb.on,#dardb.on{background:#0a84ff;color:#fff;border-color:#0a84ff}
 :root[data-theme=dark] body{filter:brightness(.82)}
 :root[data-theme=dark] mark{background:#5a1a1a;color:#ffb3b3}
 :root[data-theme=dark] .zb button{background:#0e1c28;color:#cfe3f2}
@@ -177,8 +177,12 @@ function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 #tfctl{font-size:13px;margin:0 0 8px}#tfctl input[type=text]{font:inherit;font-size:16px;width:3.6em;padding:2px 5px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink)}`;document.head.appendChild(s)})();
 
 // ---- 1. Night mode (remembered on this device) ----
-function ntSet(v){if(v)document.documentElement.dataset.theme=v;else delete document.documentElement.dataset.theme;lsSet('fm_theme',v||'');const b=$('#ntb');if(b)b.classList.toggle('on',v==='dark')}
-zbBtn('ntb','☾','Night mode',()=>ntSet(document.documentElement.dataset.theme==='dark'?'light':'dark'));
+function ntSet(v){if(v)document.documentElement.dataset.theme=v;else delete document.documentElement.dataset.theme;lsSet('fm_theme',v||'');const b=$('#ntb');if(b){b.classList.toggle('on',v==='dark');if(b.tagName==='A')b.textContent=v==='dark'?'☀ Light':'☾ Night'}}
+(function(){const b=document.createElement('a');b.id='ntb';b.href='#';b.setAttribute('role','button');b.title='Night mode';
+ b.style.cssText='display:inline-block;margin:max(6px,env(safe-area-inset-top)) 0 2px 18px;font:600 16px -apple-system,system-ui,sans-serif;color:#0a6cd6;text-decoration:none;cursor:pointer';
+ const lbl=()=>{b.textContent=document.documentElement.dataset.theme==='dark'?'☀ Light':'☾ Night'};lbl();
+ b.addEventListener('click',e=>{e.preventDefault();ntSet(document.documentElement.dataset.theme==='dark'?'light':'dark');lbl()});
+ const ref=document.getElementById('tobrief')||document.querySelector('h1');if(ref&&ref.id==='tobrief')ref.after(b);else if(ref)ref.before(b);else document.body.prepend(b)})();
 ntSet(lsGet('fm_theme',''));
 
 // ---- 2. Ahead / behind plan from GPS ----
@@ -243,8 +247,8 @@ function repShow(i){const x=REP.list[i];if(!x)return;tab='rep';document.querySel
  <pre>${esc(x.raw)}</pre><p class="k">From aviationweather.gov (NOAA), last 3 hours. Coverage is best over North America, the North Atlantic and Europe; few reports elsewhere.</p>`;const p=$('#pane');p.scrollTop=0;if(innerWidth<=900)p.scrollIntoView({behavior:'smooth',block:'start'})}
 svg.addEventListener('pointerup',e=>{if(moved)return;const el=document.elementFromPoint(e.clientX,e.clientY);if(el&&el.classList&&el.classList.contains('pir'))repShow(+el.dataset.i)});
 function repBarTxt(){const b=$('#lwbar');if(!b)return;const sp=b.querySelector('span');if(!sp)return;let e=sp.querySelector('.repl');if(!e){sp.insertAdjacentHTML('beforeend','<br><span class="repl" style="font-size:13px"></span>');e=sp.querySelector('.repl')}
- e.innerHTML=REP.on?`<b>Pilot reports (REP):</b> ${REP.list.length} turbulence/icing/TS reports near the route, last 3 h${REP.t?' · checked '+new Date(REP.t).toISOString().slice(11,16)+'Z':''} · <span style="color:#e08a00">▲</span> turbulence <span style="color:#2a7de1">◆</span> icing, red = severe`:'<b>Pilot reports (REP):</b> off'}
-const repB=zbBtn('repb','REP','Pilot reports: turbulence and icing',()=>{REP.on=!REP.on;lsSet('fm_rep',REP.on?'1':'0');repB.classList.toggle('on',REP.on);repDraw();repBarTxt();if(REP.on)repLoad()});if(repB)repB.classList.toggle('on',REP.on);
+ e.innerHTML=REP.on?`<b>Pilot reports (PIREP):</b> ${REP.list.length} turbulence/icing/TS reports near the route, last 3 h${REP.t?' · checked '+new Date(REP.t).toISOString().slice(11,16)+'Z':''} · <span style="color:#e08a00">▲</span> turbulence <span style="color:#2a7de1">◆</span> icing, red = severe`:'<b>Pilot reports (REP):</b> off'}
+const repB=zbBtn('repb','PIREP','Pilot reports (PIREPs): turbulence, icing and thunderstorms',()=>{REP.on=!REP.on;lsSet('fm_rep',REP.on?'1':'0');repB.classList.toggle('on',REP.on);repDraw();repBarTxt();if(REP.on)repLoad()});if(repB){repB.classList.toggle('on',REP.on);repB.style.fontSize='9.5px';repB.style.letterSpacing='-.2px'}
 
 // ---- 7. Volcanic ash and tropical cyclone SIGMETs: labelled, with a warning when near the route ----
 function vaNear(s){let best=1e9;for(const r of s._r)for(const p of r)for(let i=0;i<D.prof.length;i+=3){const q=D.prof[i];best=Math.min(best,gc(p.lat,p.lon,q.la,q.lo))}return s._x?0:best}

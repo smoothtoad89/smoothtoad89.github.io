@@ -105,7 +105,7 @@ details.help ul{margin:0;padding:0 16px 12px 34px}details.help li{margin:6px 0;c
 #setup{background:var(--card);border-radius:16px;padding:14px 16px;margin:12px 0;border-left:5px solid var(--blue);box-shadow:var(--sh);font-size:14px}
 #setup button{background:var(--chip);color:var(--blue);padding:10px 14px;border-radius:10px;margin-top:6px}
 @media(max-width:520px){.rt{gap:8px}.tm{grid-template-columns:repeat(2,1fr)}.ra a{padding:0 10px}}
-</style></head><body><div id="spl"><div class="ic"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g1000" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#02040c"/><stop offset=".7" stop-color="#0b1838"/><stop offset="1" stop-color="#14265a"/></linearGradient>
+#refd>summary::-webkit-details-marker{display:none}</style></head><body><div id="spl"><div class="ic"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g1000" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#02040c"/><stop offset=".7" stop-color="#0b1838"/><stop offset="1" stop-color="#14265a"/></linearGradient>
 <linearGradient id="g1001" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3ad1ff" stop-opacity="0"/><stop offset=".3" stop-color="#58c8ff"/><stop offset=".7" stop-color="#9b7bff"/><stop offset="1" stop-color="#9b7bff" stop-opacity="0"/></linearGradient>
 <radialGradient id="g1002" cx=".5" cy="0" r=".9"><stop offset="0" stop-color="#0d1a33"/><stop offset="1" stop-color="#03060d"/></radialGradient>
 <linearGradient id="g1003" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff4fae" stop-opacity="0"/><stop offset=".35" stop-color="#ff4fae"/><stop offset="1" stop-color="#ffb3dc"/></linearGradient>
@@ -136,8 +136,8 @@ details.help ul{margin:0;padding:0 16px 12px 34px}details.help li{margin:6px 0;c
 <div class="sec"><h2 id="nh">Next flight</h2></div><div id="up1"></div>
 <div class="sec"><h2>Earlier</h2><button id="edb" hidden>Edit</button></div><div id="old"></div>
 <p id="hid" hidden></p>
-<div id="refw" hidden><div class="sec"><h2>Reference</h2></div><div id="refs"></div></div>
-<details class="help"><summary>Using Flight Maps <span style="font-weight:400;color:var(--mute);font-size:12px">· build 1511</span></summary><ul>
+<div id="refw" hidden><details id="refd" style="margin:0"><summary class="sec" style="cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px"><h2 style="margin:0">Reference <span id="refn" style="font-weight:500;color:var(--mute);font-size:.8em"></span></h2><span id="refa" style="margin-left:auto;color:var(--mute);font-size:14px">Show ▾</span></summary><div id="refs"></div></details></div>
+<details class="help"><summary>Using Flight Maps <span style="font-weight:400;color:var(--mute);font-size:12px">· build 1512</span></summary><ul>
 <li>Open this app once on Wi-Fi or data before each flight. New flights and fixes download and are saved for offline use (look for <span class="ok">✓ saved offline</span>).</li>
 <li>In flight, GPS works in airplane mode on a cellular iPad. Allow location when asked. If it never gets a fix, check Settings › Privacy &amp; Security › Location Services › Safari Websites › While Using, or use <b>CLK</b> on the map.</li>
 <li>To remove a flight from this device, tap <b>Edit</b> next to Earlier, then <b>Delete</b>. “Show deleted” brings it back.</li>
@@ -251,7 +251,7 @@ var FMREG=false;async function render(list,online,upd){LAST={items:list,online,u
  const pl=$('#pill');pl.className='pill'+(online?'':' off');$('#st').textContent=(online?'Up to date':'Offline — saved flights')+(upd?' · '+upd.slice(11).replace('Z','')+'Z':'');$('#up').classList.remove('spin')}
 async function refsR(refs){const out=[];for(const it of refs||[]){let m=null;try{const t=await FM.open(K,it.meta);if(t)m=JSON.parse(t)}catch(e){}if(!m)continue;const s=await saved(it);
  out.push(`<div class="row"><div class="mid"><div class="l1"><em style="font-size:15px">${esc(m.title)}</em></div><div class="l2" style="font-size:12.5px;color:var(--mute)">${s?'<span class="ok">✓ saved offline</span>':'Not saved yet'}</div></div><div class="ra"><a href="ofp.html?f=${encodeURIComponent(it.file)}&t=${encodeURIComponent(m.title)}${m.tabs?'&s='+encodeURIComponent(m.tabs):''}">Open</a></div></div>`)}
- $('#refs').innerHTML=out.join('');$('#refw').hidden=!out.length}
+ $('#refs').innerHTML=out.join('');$('#refw').hidden=!out.length;$('#refn').textContent=out.length?'· '+out.length+' documents':'';const d=$('#refd');if(!d.dataset.w){d.dataset.w=1;try{d.open=localStorage.getItem('fm_refopen')==='1'}catch(e){}d.addEventListener('toggle',()=>{try{localStorage.setItem('fm_refopen',d.open?'1':'0')}catch(e){}$('#refa').textContent=d.open?'Hide ▴':'Show ▾'})}$('#refa').textContent=d.open?'Hide ▴':'Show ▾'}
 async function load(){$('#st').textContent='Checking for updates…';$('#pill').className='pill busy';$('#up').classList.add('spin');let data=null,online=false;
  try{const r=await fetch('flights.json?t='+Date.now(),{cache:'no-store'});if(r.ok){const cp=r.clone();data=await r.json();online=true;try{(await caches.open(C)).put('flights.json',cp)}catch(e){}}}catch(e){}
  if(!data){try{const c=await caches.open(C);const m=await c.match('flights.json');if(m)data=await m.json()}catch(e){}}

@@ -622,18 +622,21 @@ escDraw();escLine();window.escShow=escShow;
 const cs=DD.charts;
 window.dardOpen=function(pg){const tabs=['@3:Preamble','@7:Legend',...cs.map(c=>'@'+c.p+':'+c.c.replace(/,/g,' '))].filter((x,i,a)=>a.findIndex(y=>y.split(':')[0]===x.split(':')[0])===i).join(',');
  const me=new URLSearchParams(location.search).get('f')||'';location.href='ofp.html?f='+encodeURIComponent(DD.file)+'&t='+encodeURIComponent(DD.title||'NH DARD')+'&s='+encodeURIComponent(tabs)+'&p='+pg+(me?'&back='+encodeURIComponent('flight.html?f='+me):'')};
-window.dardHtml=function(){const V=DD.v,N=V&&window.dardNow?window.dardNow():null;let h=`<div class="ec"><h4>⛰ NH DARD on this route (Rev ${esc(DD.rev||'')})</h4><div class="k">Escape routes are in the FMS as company STARs (ESCRT…) for each en-route alternate. A380: turn in HDG near green dot, stay within 10 NM of the airway; never level above the FMS max altitude.</div>`;
- if(V&&V.pos)V.pos.forEach(p=>{h+=`<div style="margin-top:8px;font-weight:700;color:#d0021b">△ ${esc(p.n)} · EET ${fmt(p.t)} (${zt(p.t)}) · ${esc(p.c)} <button data-dp="${p.p}">Chart p.${p.p} ›</button></div>`;
-  p.g.slice().sort((a,b)=>a.side-b.side).forEach(g=>{const now=N&&N.g===g;h+=`<div style="margin:4px 0 0 8px${now?';border-left:4px solid #1b8a3a;padding-left:6px':''}"><div class="k"${now?' style="font-weight:700;color:#1b8a3a"':''}>${now?'▶ IN FORCE · ':''}${g.side<0?'Before '+esc(p.n)+' (back towards '+esc(g.tw)+')':'After '+esc(p.n)+' (on towards '+esc(g.tw)+')'}</div>`+
-   g.r.map(r=>`<div style="margin-top:2px"><b>${esc(r.to)} ${esc(r.n)}</b>${g.d&&g.d[r.to]?' · '+g.d[r.to]+' NM':''}: ${r.fx.map(f=>esc(f[0])+' '+esc(f[1])+(f[2]==null?'*':'')).join(' → ')} → ${esc(r.to)}</div>`).join('')+`</div>`})});
- if(V&&V.notes)Object.keys(V.notes).forEach(pg=>V.notes[pg].forEach(n=>{h+=`<div class="k" style="margin-top:6px">p.${pg}: ${esc(n)}</div>`}));
+window.dardHtml=function(){const V=DD.v,N=V&&window.dardNow?window.dardNow():null;let h=(window.dardDoHtml?window.dardDoHtml():'')+`<div class="ec"><h4>⛰ NH DARD on this route (Rev ${esc(DD.rev||'')})</h4><div class="k">Escape routes are in the FMS as company STARs (ESCRT…) for each en-route alternate. A380: turn in HDG near green dot, stay within 10 NM of the airway; never level above the FMS max altitude.</div>`;
+ const curPg=N?N.p.p:null;
+ if(V&&V.pos)V.pos.forEach(p=>{const here=N&&N.p===p,past=!here&&p.t<T&&!(N&&N.p.t<p.t);
+  h+=`<div class="dvpos"${here?' id="dvhere"':''} style="margin-top:8px;padding:${here?'6px':'0'};border-radius:6px${here?';background:rgba(27,138,58,.08);outline:2px solid #1b8a3a':''}${past||(!here&&N)?';opacity:.5':''}"><div style="font-weight:700;color:#d0021b">△ ${esc(p.n)} · EET ${fmt(p.t)} (${zt(p.t)}) · ${esc(p.c)}${here?` <span style="color:#1b8a3a">· YOU ARE ${N.after?'PAST':'APPROACHING'} IT</span>`:p.t<T?' · passed':' · in '+fmt(p.t-T)} <button data-dp="${p.p}">Chart p.${p.p} ›</button></div>`;
+  p.g.slice().sort((a,b)=>a.side-b.side).forEach(g=>{const now=N&&N.g===g;h+=`<div style="margin:4px 0 0 8px;${now?'border-left:4px solid #1b8a3a;padding:4px 6px;background:rgba(27,138,58,.14);border-radius:4px':'opacity:.7'}"><div class="k"${now?' style="font-weight:700;color:#1b8a3a"':''}>${now?'▶ IN FORCE NOW · ':''}${g.side<0?'Before '+esc(p.n)+' (back towards '+esc(g.tw)+')':'After '+esc(p.n)+' (on towards '+esc(g.tw)+')'}</div>`+
+   g.r.map(r=>`<div style="margin-top:2px"><b>${esc(r.to)} ${esc(r.n)}</b>${g.d&&g.d[r.to]?' · '+g.d[r.to]+' NM':''}: ${r.fx.map(f=>esc(f[0])+' '+esc(f[1])+(f[2]==null?'*':'')).join(' → ')} → ${esc(r.to)}</div>`).join('')+`</div>`});
+  if(V.notes&&V.notes[p.p])h+=V.notes[p.p].map(n=>`<div class="k" style="margin-top:5px;${here?'background:#fff3cd;color:#7a4b00;font-weight:700;padding:4px 6px;border-radius:4px':''}">${here?'⚠ ':''}p.${p.p}: ${esc(n)}</div>`).join('');
+  h+=`</div>`});
  if(V)h+=`<div class="k" style="margin-top:6px">Fix positions: OFP fixes exact; others measured from the chart (±5 NM). * no position known: listed in text only, the map line goes straight on to the airport. Awareness only: fly the FMS ESCRT.</div>`;
- h+=cs.map(c=>{const now=T>=c.t0-15&&T<=c.t1;return `<div style="margin-top:6px${now?';font-weight:700':''}">${now?'▶ ':''}${esc(c.c)} · EET ${fmt(c.t0)}–${fmt(c.t1)} (${zt(c.t0)}–${zt(c.t1)}) <button data-dp="${c.p}">Chart p.${c.p} ›</button></div>`}).join('');
+ h+=cs.map(c=>{const now=curPg?c.p===curPg:T>=c.t0-15&&T<=c.t1;return `<div style="margin-top:6px${now?';font-weight:700;color:#1b8a3a':''}">${now?'▶ ':''}${esc(c.c)} · EET ${fmt(c.t0)}–${fmt(c.t1)} (${zt(c.t0)}–${zt(c.t1)}) <button data-dp="${c.p}">Chart p.${c.p} ›</button></div>`}).join('');
  return h+`</div>`};
 function line(){const b=$('#dpb');if(!b)return;b.querySelectorAll('.dardl').forEach(x=>x.remove());const c=cs.find(c=>T>=c.t0-15&&T<=c.t1);if(!c)return;
  const N=DD.v&&window.dardNow?window.dardNow():null;
  const e=document.createElement('span');e.className='dardl';e.style.cssText='display:block;margin-top:2px;font-weight:700;color:#7a4b00;pointer-events:auto;cursor:pointer';
- if(N){const r0=N.g.r[0],f=r0&&r0.fx[0];e.textContent=`⛰ DARD ${N.after?'after':'before'} ${N.p.n}${N.after?'':' (in '+fmt(Math.max(0,N.p.t-T))+')'}: `+N.g.r.map(r=>`${r.to} ${r.n}${N.g.d&&N.g.d[r.to]?' '+N.g.d[r.to]+' NM':''}`).join(' / ')+(f?` · first ${f[0]} ${f[1]}`:'')+` ›`;e.onclick=ev=>{ev.stopPropagation();if(window.escShow)window.escShow();else window.dardOpen(N.p.p)}}
+ if(N){const r0=N.g.r[0],f=r0&&r0.fx[0];e.textContent=`⛰ DARD ${N.after?'after':'before'} ${N.p.n}${N.after?'':' (in '+fmt(Math.max(0,N.p.t-T))+')'}: `+N.g.r.map(r=>`${r.to} ${r.n}${N.g.d&&N.g.d[r.to]?' '+N.g.d[r.to]+' NM':''}`).join(' / ')+(f?` · first ${f[0]} ${f[1]}`:'')+` ›`;e.onclick=ev=>{ev.stopPropagation();if(window.escShow)window.escShow();else window.dardOpen(N.p.p)};const D=window.dardDo&&window.dardDo(N);if(D){e.appendChild(document.createElement('br'));const q=document.createElement('span');q.style.cssText='color:#1b8a3a';q.textContent=D.short+' ›';e.appendChild(q)}}
  else{e.textContent=`⛰ NH DARD${T<c.t0?' in '+fmt(c.t0-T):''}: ${c.c} · chart p.${c.p} ›`;e.onclick=ev=>{ev.stopPropagation();window.dardOpen(c.p)};}
  const ref=b.querySelector('.etpl')||b.querySelector('.omdl');if(ref)b.insertBefore(e,ref);else b.appendChild(e)}
 var _ddU=update;update=function(){_ddU();line()};line();
@@ -653,6 +656,25 @@ window.dardNow=function(){if(T<t0||T>t1)return null;let last=null,next=null;V.po
  const ga=last&&last.g.find(g=>g.side>0),gb=next&&next.g.find(g=>g.side<0);
  if(ga&&gb)return(T-last.t)<=(next.t-T)?{p:last,g:ga,after:true}:{p:next,g:gb,after:false};
  return ga?{p:last,g:ga,after:true}:gb?{p:next,g:gb,after:false}:null};
+// ---- plain-language "what to do" for the group in force ----
+function lvTxt(fx){const out=[];fx.forEach(f=>{const l=f[1];const last=out[out.length-1];if(last&&last.l===l)last.n.push(f[0]);else out.push({l,n:[f[0]]})});
+ return out.map((o,i)=>i===out.length-1&&o.n.length>1?`${o.l} from ${o.n[0]} on`:`${o.l} at ${o.n.join(' and ')}`).join(' · ')}
+function aName(c){const a=A&&A[c];return a&&a.n?a.n:''}
+function wxTag(c){const a=A&&A[c];if(!a||!a.wx)return'';return{ok:' ✓ wx OK',warn:' ⚠ wx caution',bad:' ✗ wx adverse',nil:' ? no TAF'}[a.wx]||''}
+window.dardDo=function(N){if(!N)return null;const g=N.g,bad=c=>A&&A[c]&&A[c].wx==='bad'?1e5:0,rs=g.r.slice().sort((a,b)=>((g.d||{})[a.to]||9e9)+bad(a.to)-((g.d||{})[b.to]||9e9)-bad(b.to)),r=rs[0],f0=r&&r.fx[0],skip=rs.length>1&&g.r.some(x=>((g.d||{})[x.to]||9e9)<((g.d||{})[r.to]||9e9));if(!r)return null;
+ const c=cur();let side='';if(g.turn){const h=(c.hdg||0),w=g.turn==='W'?270:g.turn==='E'?90:g.turn==='N'?0:180;const rel=((w-h)%360+360)%360;side=rel<180?'RIGHT':'LEFT'}
+ const back=g.side<0,d=(g.d||{})[r.to];
+ const dir=back?`Turn back 180°${g.turn?` to the ${{W:'west',E:'east',N:'north',S:'south'}[g.turn]} of track (your ${side})${g.why?' '+g.why:''}`:''} and route to ${f0[0]}.`:`Carry on along the airway to ${f0[0]}${f0[0]===g.tw?'':' (towards '+g.tw+')'}.`;
+ const steps=[dir,`FMS: ${r.n} (company STAR) to ${r.to}${aName(r.to)?' '+aName(r.to):''}${d?', '+d+' NM':''}${rs.length>1?(skip?' (nearest without adverse weather)':' (nearest)'):''}${wxTag(r.to)}.`,
+  `Minimum levels, cross at or above: ${lvTxt(r.fx)}. Descend only as each fix allows; never level off above the FMS max altitude.`,
+  'A380: turn in HDG near green dot and stay within 10 NM of the airway.'];
+ if(rs.length>1)steps.push('Other options: '+rs.slice(1).map(x=>`${x.to}${aName(x.to)?' '+aName(x.to):''} ${x.n}${(g.d||{})[x.to]?' '+(g.d||{})[x.to]+' NM':''}${wxTag(x.to)}`).join(' · ')+'. Choose on weather.');
+ const nx=V.pos.find(p=>p.t>T);if(nx&&nx!==N.p&&nx.t-T<=20){const ga=nx.g.find(x=>x.side>0);if(ga){const q=ga.r.slice().sort((a,b)=>((ga.d||{})[a.to]||9e9)-((ga.d||{})[b.to]||9e9))[0];steps.push(`Changes at ${nx.n} in ${fmt(nx.t-T)}: then carry on to ${q.fx[0][0]} → ${q.to} ${q.n}${(ga.d||{})[q.to]?' '+(ga.d||{})[q.to]+' NM':''}.`)}}
+ else if(!N.after&&N.p.t-T<=20){const ga=N.p.g.find(x=>x.side>0);if(ga){const q=ga.r.slice().sort((a,b)=>((ga.d||{})[a.to]||9e9)-((ga.d||{})[b.to]||9e9))[0];steps.push(`Changes at ${N.p.n} in ${fmt(Math.max(0,N.p.t-T))}: then carry on to ${q.fx[0][0]} → ${q.to} ${q.n}${(ga.d||{})[q.to]?' '+(ga.d||{})[q.to]+' NM':''}.`)}}
+ const short=back?`Do: turn back${side?' '+side:''} → ${f0[0]} · ${r.n} ${r.to}${d?' '+d+' NM':''} · not below ${f0[1]}`:`Do: carry on → ${f0[0]} · ${r.n} ${r.to}${d?' '+d+' NM':''} · not below ${f0[1]}`;
+ return{short,steps,r}};
+window.dardDoHtml=function(){const N=window.dardNow&&window.dardNow(),D=window.dardDo(N);if(!D)return'';
+ return `<div class="ec on" style="border-left:4px solid #1b8a3a"><h4>⛰ What to do now (${N.after?'after':'before'} ${esc(N.p.n)}) if you lose pressurisation or an engine</h4><ol style="margin:4px 0 0 18px;padding:0">${D.steps.map(s=>`<li style="margin:3px 0">${esc(s)}</li>`).join('')}</ol><div class="k" style="margin-top:4px">From NH DARD chart p.${N.p.p} (${esc(N.p.c)}). Awareness only: the FMS ESCRT and the chart govern.</div></div>`};
 function rpts(r){return r.fx.filter(f=>f[2]!=null)}
 function draw(){const N=window.dardNow(),key=on?(N?N.p.n+N.after:'-')+'|'+Math.round(view.s*4)+'|'+(N?Math.round(T/2):0):'off';if(key===sig)return;sig=key;if(!on){gdv.innerHTML='';gdva.innerHTML='';return}
  const k=1/(2*view.s);let h='',ha='';const wl=new Set(CFG.wpl||[]);
@@ -674,6 +696,7 @@ function draw(){const N=window.dardNow(),key=on?(N?N.p.n+N.after:'-')+'|'+Math.r
 const b=zbBtn('dardb','DARD','NH DARD escape routes on the map',()=>{on=!on;try{localStorage.setItem('fm_dard',on?'1':'0')}catch(e){}b&&b.classList.toggle('on',on);sig='';draw()});if(b)b.classList.toggle('on',on);
 var _ddA=apply;apply=function(){_ddA();sig='';draw()};var _ddU2=update;update=function(){_ddU2();draw()};draw();
 // own DARD tab when the flight has no Escape tab (no OFP decision points)
+{let esig='';var _ddU4=update;update=function(){_ddU4();if(tab==='escape'&&window.escShow&&window.dardNow){const N=window.dardNow(),k=N?N.p.n+N.after:'';if(k!==esig){esig=k;window.escShow()}}}}
 if(!window.escShow){let tsig='';
  function show(){tab='dard';document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t==='dard'));const dv=$('#dvb');if(dv)dv.classList.remove('on');
   const p=$('#pane');if(!p)return;const N=window.dardNow();tsig=N?N.p.n+N.after:'';p.innerHTML=`<h3>NH DARD escape routes</h3><p class="k" style="margin-top:0">From the NH DARD charts. The green line on the map is the group in force at the ${gOn&&G?'GPS':'slider'} position.</p>`+window.dardHtml();

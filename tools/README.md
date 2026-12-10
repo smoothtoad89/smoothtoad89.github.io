@@ -97,3 +97,4 @@ The map draws on-airway levels, decision positions (red triangles), no-fly zones
 group in force in bold green from the aircraft, with fix levels and alternate distances. The DP box names the group in
 force; the Escape tab (or a DARD tab when the flight has no OFP DPs) lists every route. **DARD** toggle in the button column
 (`fm_dard`). Group in force: the nearer of the last position passed (its "after" group) and the next one (its "before" group).
+Plain-language "What to do now" (`window.dardDo`): turn back or carry on (with the turn side when a group has `turn`, e.g. west of track at GOT30), the ESCRT to the nearest alternate without adverse weather, minimum levels fix by fix, other options with weather, and the next change. Short form in the DP box; full card at the top of the tab, where the position and group in force are highlighted and the rest dimmed.

@@ -551,17 +551,18 @@ function moraOf(pr,pth,t0){if(!pr)return{max:null,unk:[]};let mx=null,at='',unk=
  const T0=active().d.t;for(let j=2;j<pth.length;j++){const a=pth[j-1][2],b=pth[j][2],ia=rIdx(a,T0),ib=rIdx(b,T0);
   if(ia>=0&&ib>=0&&Math.abs(ia-ib)===1){const m=RW[Math.max(ia,ib)].m;if(m!=null&&(mx==null||m>mx)){mx=m;at=a+'–'+b}}else unk.push(a+'–'+b)}return{max:mx,at,unk}}
 function leave(pr,t0){if(!pr||pr.kind!=='pts'||pr.pts.length<2)return null;const q=pr.pts,s0=rIdx(q[0][2],t0)>=0?0:1;if(rIdx((q[s0]||[])[2],t0)<0)return null;
- for(let j=s0+1;j<q.length;j++){const ia=rIdx(q[j-1][2],t0),ib=rIdx(q[j][2],t0);if(ia>=0&&ib>=0&&Math.abs(ia-ib)===1)continue;if(j<s0+2)return null;
-  const a=q[j-2],b=q[j-1],c=q[j],tin=brg(a[0],a[1],b[0],b[1]),tout=brg(b[0],b[1],c[0],c[1]),df=((tout-tin+540)%360)-180,back=rIdx(q[s0+1][2],t0)<rIdx(q[s0][2],t0),w=RW[rIdx(b[2],t0)];
+ for(let j=s0+1;j<q.length;j++){const ia=rIdx(q[j-1][2],t0),ib=rIdx(q[j][2],t0);if(ia>=0&&ib>=0&&Math.abs(ia-ib)===1)continue;let a=q[j-2];if(j<s0+2){const ib=rIdx(q[j-1][2],t0);if(ib<1)return null;a=[RW[ib-1].la,RW[ib-1].lo,RW[ib-1].n]}
+  const b=q[j-1],c=q[j],tin=brg(a[0],a[1],b[0],b[1]),tout=brg(b[0],b[1],c[0],c[1]),df=((tout-tin+540)%360)-180,back=j>s0+1&&rIdx(q[s0+1][2],t0)<rIdx(q[s0][2],t0),w=RW[rIdx(b[2],t0)];
   return{fix:b[2],j:j-1,la:b[0],lo:b[1],dir:df<0?'left':'right',deg:Math.round(Math.abs(df)),trk:Math.round(tout),to:c[2],back,t:w?w.t:null}}return null}
 function routeTxt(pr,t0){const lv=leave(pr,t0==null?T:t0);if(lv&&lv.deg>=20){const rest=pr.pts.slice(lv.j+1).map(p=>p[2]);return `${lv.back?'back along':'on'} route to ${lv.fix}, then ${lv.dir==='left'?'L':'R'} → ${rest.length>2?rest[0]+' … '+rest[rest.length-1]:rest.join(' → ')}`}if(pr.kind==='back')return 'back along route → '+pr.apt;if(pr.kind==='fwd')return 'continue on route → '+pr.apt;
  const n=pr.pts.map(p=>p[2]);if(n.length===1)return 'direct '+n[0];return n.length>4?n[0]+' … '+n[n.length-2]+' → '+n[n.length-1]:n.join(' → ')}
-function summ(){const a=active(),pr=a.d.esc&&a.d.esc[a.k];if(!pr)return null;const c=cur(),pth=path(pr,c,T,a.d);if(!pth)return null;
+function done(pr,d){const lv=leave(pr,d.t);return lv&&!lv.back&&lv.deg>=20&&lv.t!=null&&T>lv.t?lv:null}
+function summ(){const a=active(),pr=a.d.esc&&a.d.esc[a.k];if(!pr||done(pr,a.d))return null;const c=cur(),pth=path(pr,c,T,a.d);if(!pth)return null;
  const nm=len(pth);return{a,pr,pth,nm,min:nm/TAS*60,mo:moraOf(pr,pth,T)}}
 // ---- map layer ----
 const gesc=document.createElementNS(NS,'g');gdp.parentNode.insertBefore(gesc,gdp);
 function escDraw(){const k=1/(2*view.s),S=summ();let h='';
- DPS.forEach(d=>{if(!d.esc)return;['b','a'].forEach(key=>{const pr=d.esc[key];if(!pr||pr.kind!=='pts'||!pr.pts.length)return;if(S&&S.a.d===d&&S.a.k===key)return;
+ DPS.forEach(d=>{if(!d.esc)return;['b','a'].forEach(key=>{const pr=d.esc[key];if(!pr||pr.kind!=='pts'||!pr.pts.length)return;if(S&&S.a.d===d&&S.a.k===key)return;if(d.t<T||key!=='a')return;
   h+=`<polyline class="escp" points="${[[d.la,d.lo],...pr.pts].map(p=>P(p[0],p[1]).join(',')).join(' ')}"/>`})});
  if(S){const pts=S.pth.map(p=>P(p[0],p[1]).join(',')).join(' ');h+=(S.pr.kind==='pts'?'':`<polyline class="escb" points="${pts}"/>`)+`<polyline class="escp on" points="${pts}"/>`;
   const lv=leave(S.pr,S.a.d.t);if(lv&&lv.deg>=20&&S.pth.some(p=>p[2]===lv.fix)){const[x,y]=P(lv.la,lv.lo);h+=`<circle cx="${x}" cy="${y}" r="${6*k}" fill="none" stroke="var(--route)" stroke-width="2.5" vector-effect="non-scaling-stroke"/><text class="esct" text-anchor="end" x="${x-9*k}" y="${y-9*k}" font-size="${11*k}">${lv.dir==='left'?'↰ L':'↱ R'} ${lv.deg}° → ${esc(lv.to)} ${String(lv.trk).padStart(3,'0')}°</text>`}
@@ -585,6 +586,7 @@ function escShow(){tab='escape';document.querySelectorAll('.tabs button').forEac
   <pre>${esc((S.a.k==='b'?'BEFORE':'AFTER')+' DP - '+S.pr.txt)}</pre>
   ${(()=>{const lv=leave(S.pr,S.a.d.t);return lv&&lv.deg>=20?`<div class="k" style="color:var(--route);font-weight:700">${lv.back?'Back along':'Follows'} the filed route to ${esc(lv.fix)}${lv.t!=null?' (EET '+fmt(lv.t)+', '+zt(lv.t)+')':''}, then turn ${lv.dir} ~${lv.deg}° onto ~${String(lv.trk).padStart(3,'0')}° → ${esc(lv.to)}.</div>`:''})()}<div class="big">${Math.round(S.nm)} NM · ~${fmt(S.min)} at ${TAS} kt TAS, no wind</div><div class="k">${S.pr.kind==='pts'?'Via '+esc(S.pth.slice(1).map(x=>x[2]).filter(Boolean).join(' ')):esc(routeTxt(S.pr))}</div>
   <div class="k">${moTxt(S.mo)}</div>${a&&a.note?`<div class="k">${esc(a.note)}</div>`:''}${wxBox(S.pr.apt)}${a?`<button data-c="${esc(S.pr.apt)}">Field view ${esc(S.pr.apt)} ›</button>`:''}</div>`}
+ if(!S){const a=active(),pr=a.d.esc&&a.d.esc[a.k],lv=pr&&done(pr,a.d);if(lv)h+=`<div class="ec"><h4>No escape procedure in force</h4><div class="k">Past ${esc(lv.fix)} (EET ${fmt(lv.t)}, ${zt(lv.t)}), where the DP ${a.i+1} escape leaves the route. From here, use Nearest or DIV for a diversion.</div></div>`}
  DPS.forEach((d,i)=>{if(!d.esc)return;const past=T>d.t;
   h+=`<div class="ec"><h4>DP ${i+1} · ${esc(d.n)} · EET ${fmt(d.t)} (${zt(d.t)}) <span class="k" style="font-weight:400">${past?'passed':'in '+fmt(d.t-T)}</span></h4>`+
   ['b','a'].map(k=>{const pr=d.esc[k];if(!pr)return '';const pth=path(pr,{la:d.la,lo:d.lo},d.t,d),nm=pth?Math.round(len(pth)):null;

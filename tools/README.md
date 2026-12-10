@@ -51,3 +51,12 @@ Reference PDFs (e.g. the OM-C oceanic / NAT contingency pages) appear under **Re
 - Add or replace: `python3 tools/build_app.py ref <name> "<title>" <file.pdf>` (plaintext kept in the plaintext folder as `ref_<name>.pdf`, index in `refs.json`).
 - Remove: `python3 tools/build_app.py ref-remove <name>`.
 - The section tabs for references are the OM-C heading regexes in `ofp.html` (`RF?[...]`).
+
+## Company FIR rules on the map
+Each map gets the OM-C FIR transit rules for the FIRs in its flight plan (`var OMCR`, from the private `omc_fir.json`; path via `FM_OMC`, default /home/claude/work/omc_fir.json) and their outlines (`OMCP`, from `tools/fir_poly.json`, built by `fir_lines.py` from VATSpy, approximate). Both go only inside the encrypted page. In `live_wx.js` (last section):
+- amber outline and "⚠ FIR" tag for rule FIRs; tap opens the Rules tab at that rule;
+- position box: "⚠ Next rule FIR … in …" or "⚠ In …", with min FL and dispatch items;
+- alert banner 10 min before entry and while inside (GPS or CLK only), using the normal Seen/Notify;
+- DIV and Nearest: notes and tags from `divout` (diversions outside the FIR) and `excl` (fields not available while transiting);
+- Rules tab: every rule in time order with status (passed / in FIR / in h:mm), key points and the full OM-C text.
+Rules with `info` get no outline or banner. After a new `omc_fir.json`, run `build_app.py rebuild`.

@@ -19,6 +19,16 @@ def seal(data):
         pub=rsa.RSAPublicNumbers(65537,int.from_bytes(ub64(n),'big')).public_key()
         keys[i]=b64(pub.encrypt(k,padding.OAEP(mgf=padding.MGF1(hashes.SHA256()),algorithm=hashes.SHA256(),label=None)))
     return {"iv":b64(iv),"ct":b64(ct),"keys":keys}
+OMC=os.environ.get('FM_OMC','/home/claude/work/omc_fir.json')  # private OM-C FIR rules (never written to the repo unencrypted)
+def omc_js(h):
+    # company FIR rules for the FIRs this flight crosses, plus their outlines; goes inside the encrypted page only
+    m=re.search(r'var FIRS=(\[.*?\]);',h)
+    if not m or not os.path.exists(OMC):return 'var OMCR=[],OMCP={};\n'
+    ids={f for f,_ in json.loads(m.group(1))};d=json.load(open(OMC))
+    rules=[r for r in d['rules'] if ids&set(r['firs'])]
+    polys=json.load(open(os.path.join(T,'fir_poly.json'))) if os.path.exists(os.path.join(T,'fir_poly.json')) else {}
+    P_={f:polys[f] for r in rules if not r.get('info') for f in r['firs'] if f in polys and f in ids}
+    return 'var OMCR='+json.dumps(rules,ensure_ascii=False,separators=(',',':'))+',OMCP='+json.dumps(P_,separators=(',',':'))+',OMCS='+json.dumps(d.get('source',''))+';\n'
 def page(src,date=''):
     h=open(src,encoding='utf-8').read()
     h=h.replace("Check: Settings \\u203a Privacy &amp; Security \\u203a Location Services is on, and the app you opened this in (e.g. Documents) is set to <i>While Using</i>. If the app is not in that list, it cannot give this page a position \\u2014 press <b>CLK</b> instead.",
@@ -40,6 +50,7 @@ def page(src,date=''):
     if os.path.exists(os.path.join(T,'runways.json')):
         RW=json.load(open(os.path.join(T,'runways.json')));ids=set(re.findall(r'"c":\s*"([A-Z0-9]{4})"',h))
         fir+='var RWYS='+json.dumps({k:v for k,v in RW.items() if k in ids},separators=(',',':'))+';\n'
+    fir+=omc_js(h)
     h=h.replace(mk,"update();setTab('near');\n"+fir+open(os.path.join(T,'live_wx.js')).read()+"\n}",1)
     W=open(os.path.join(T,'world_path.txt')).read()
     h,n1=re.subn(r'var LAND="[^"]*";',lambda m:'var LAND="'+W+'";',h,count=1)

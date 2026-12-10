@@ -1,4 +1,4 @@
-"""Build tools/fir_path.txt (simplified FIR boundary outlines in map units) and tools/fir_labels.json
+"""Build tools/fir_path.txt, tools/fir_poly.json (per-FIR outlines) (simplified FIR boundary outlines in map units) and tools/fir_labels.json
 from VATSpy Boundaries.geojson (CC BY-SA 4.0, VATSIM community data: approximate, not official).
 Usage: python3 fir_lines.py Boundaries.geojson"""
 import json, math, sys, os
@@ -12,7 +12,7 @@ def dp(pts, tol):
         if d > dm: i, dm = k, d
     if dm > tol: return dp(pts[:i+1], tol)[:-1] + dp(pts[i:], tol)
     return [a, b]
-g = json.load(open(sys.argv[1])); path = []; labels = {}
+g = json.load(open(sys.argv[1])); path = []; labels = {}; poly_by = {}
 for f in g['features']:
     fid = f['properties'].get('id', '')
     if '-' in fid: continue
@@ -23,8 +23,10 @@ for f in g['features']:
             h = len(pts)//2
             s = dp(pts[:h+1], 0.6)[:-1] + dp(pts[h:], 0.6)
             if len(s) < 3: continue
-            path.append('M' + 'L'.join(f'{x:.0f} {y:.0f}' for x, y in s) + 'Z')
+            ring = 'M' + 'L'.join(f'{x:.0f} {y:.0f}' for x, y in s) + 'Z'
+            path.append(ring); poly_by[fid] = poly_by.get(fid, '') + ring
 T = os.path.dirname(os.path.abspath(__file__))
 open(os.path.join(T, 'fir_path.txt'), 'w').write(''.join(path))
 json.dump(labels, open(os.path.join(T, 'fir_labels.json'), 'w'), separators=(',', ':'))
+json.dump(poly_by, open(os.path.join(T, 'fir_poly.json'), 'w'), separators=(',', ':'))  # per-FIR outline, for highlighting one FIR
 print(len(path), 'rings', len(''.join(path)), 'chars', len(labels), 'labels')

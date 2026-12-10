@@ -67,7 +67,7 @@ const dist=o=>{const r=o.d.getBoundingClientRect();return Math.abs(r.top+r.heigh
 let busy=false,again=false;
 async function update(){if(busy){again=true;return}busy=true;do{again=false;let cur=1;const near=[];
  for(const o of pages){const r=o.d.getBoundingClientRect();if(r.bottom>-innerHeight&&r.top<innerHeight*2)near.push(o);if(r.top<innerHeight/2)cur=+o.d.dataset.n}
- $('#pc').textContent='Page '+cur+' of '+doc.numPages+' · build 1410';near.sort((a,b)=>dist(a)-dist(b));for(const o of near)await draw(o)}while(again);busy=false}
+ $('#pc').textContent='Page '+cur+' of '+doc.numPages+' · build 1420';near.sort((a,b)=>dist(a)-dist(b));for(const o of near)await draw(o)}while(again);busy=false}
 let tmo;const later=()=>{clearTimeout(tmo);tmo=setTimeout(update,80)};
 addEventListener('scroll',later,{passive:true});addEventListener('resize',()=>{layout();later()});
 

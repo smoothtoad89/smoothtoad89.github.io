@@ -442,3 +442,67 @@ var _rwRF=renderField;renderField=function(){_rwRF();const a=A[sel];if(!a)return
 
 // ---- Airports above traffic: traffic layer sits under the airport labels and pins ----
 (function(){try{gt.parentNode.insertBefore(gtf,gt);const s=document.createElement('style');s.textContent='.lbl{font-weight:700}.tft{opacity:.85}';document.head.appendChild(s)}catch(e){}})();
+
+// ================= OM-C company FIR rules (data injected per flight inside the encrypted page) =================
+(function(){if(typeof OMCR==='undefined'||!OMCR.length)return;
+const s=document.createElement('style');s.textContent=`
+.omcf{fill:#e8a317;fill-opacity:.07;stroke:#d48a00;stroke-opacity:.85;stroke-width:1.6;vector-effect:non-scaling-stroke;cursor:pointer}.omcf.on{fill-opacity:.16}
+.omct{font-weight:800;font-family:ui-monospace,Menlo,monospace;fill:#a86a00;paint-order:stroke;stroke:var(--sea);stroke-width:3px;vector-effect:non-scaling-stroke;stroke-linejoin:round;cursor:pointer}:root[data-theme=dark] .omct{fill:#ffc04d}
+.omcn{display:block;font-size:12px;color:#a86a00;font-weight:700;cursor:pointer}:root[data-theme=dark] .omcn{color:#ffc04d}
+.rl{border:1px solid var(--line);border-left:4px solid #d48a00;border-radius:8px;padding:8px 10px;margin:0 0 8px;font-size:13.5px}.rl.past{opacity:.55;border-left-color:var(--line)}.rl.now{border-color:#d48a00;background:color-mix(in srgb,#e8a317 9%,var(--card))}.rl.info{border-left-color:var(--line)}
+.rl h4{margin:0 0 2px;font-size:14.5px}.rl ul{margin:4px 0 4px 16px;padding:0}.rl li{margin:2px 0}.rl .lim{font-weight:700;margin:3px 0}.rl details{margin-top:4px}.rl summary{color:var(--blue);font-weight:700;cursor:pointer}
+.rl pre{white-space:pre-wrap;font:12.5px/1.4 -apple-system,system-ui,sans-serif;margin:6px 0 0;max-height:50vh;overflow:auto}.rl .st{float:right;font:700 12px ui-monospace,Menlo,monospace}.rl.flash{outline:3px solid #d48a00}
+.dvx{text-decoration:line-through;opacity:.6}.omtag{display:inline-block;font-size:11px;font-weight:700;color:#a86a00;border:1px solid #d48a00;border-radius:5px;padding:0 4px;margin-left:4px}:root[data-theme=dark] .omtag{color:#ffc04d}`;document.head.appendChild(s);
+const RBY={};OMCR.forEach(r=>r.firs.forEach(f=>{(RBY[f]=RBY[f]||[]).push(r)}));
+const OCC=[];FIRS.forEach((x,i)=>{(RBY[x[0]]||[]).forEach(r=>OCC.push({r,f:x[0],t0:x[1],t1:(FIRS[i+1]||[0,EMAX])[1]}))});OCC.sort((a,b)=>a.t0-b.t0);
+const RINGS={};Object.entries(OMCP).forEach(([f,d])=>{RINGS[f]=d.split('Z').filter(Boolean).map(r=>r.replace('M','').split('L').map(p=>p.trim().split(/\s+/).map(Number)))});
+function pipXY(x,y,r){let ins=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];if(((a[1]>y)!==(b[1]>y))&&(x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0]))ins=!ins}return ins}
+function inPoly(f,la,lo){const R=RINGS[f];if(!R)return null;const[x,y]=P(la,lo);return R.some(r=>pipXY(x,y,r))}
+function inside(o){if(gOn&&G){const v=inPoly(o.f,G.la,G.lo);if(v!==null)return v}return T>=o.t0&&T<o.t1}
+function nameOf(o){return o.r.title}
+function lim(r){const a=[];if(r.minFL)a.push('min FL'+r.minFL);if(r.mel&&r.mel.length)a.push('dispatch: '+r.mel.join(', '));return a.join(' · ')}
+// ---- 1. outlines and tags on the map; tap opens the Rules tab at that rule ----
+const gom=document.createElementNS(NS,'g');gfir.parentNode.insertBefore(gom,gfir.nextSibling);
+function omDraw(){const k=1/(2*view.s),now=new Set(OCC.filter(o=>!o.r.info&&inside(o)).map(o=>o.f));let h='';
+ Object.keys(OMCP).forEach(f=>{const r=RBY[f].find(x=>!x.info);if(!r)return;h+=`<path class="omcf${now.has(f)?' on':''}" data-r="${r.id}" d="${OMCP[f]}"><title>${esc(r.title)} — company rules (tap)</title></path>`;
+  const L=FIRL[f];if(L){const[x,y]=P(L[0],L[1]);h+=`<text class="omct" data-r="${r.id}" x="${x}" y="${y+14*k}" font-size="${12*k}">⚠ ${esc(f)}</text>`}});gom.innerHTML=h}
+svg.addEventListener('pointerup',e=>{if(moved)return;const t=document.elementFromPoint(e.clientX,e.clientY);if(!t||!t.dataset||!t.dataset.r||!(t.classList.contains('omcf')||t.classList.contains('omct')))return;rlShow(t.dataset.r,true)});
+// ---- 3. next / current rule FIR in the position box ----
+function omNext(){const r=$('#read');if(!r||!r.children[2])return;let e=r.children[2].querySelector('.omcn');
+ if(!e){r.children[2].insertAdjacentHTML('beforeend','<span class="omcn"></span>');e=r.children[2].querySelector('.omcn');e.onclick=()=>rlShow(e.dataset.r,true)}
+ const big=OCC.filter(o=>!o.r.info),n=big.find(o=>inside(o)),x=n||big.find(o=>o.t0>T);
+ if(!x){e.textContent='';return}e.dataset.r=x.r.id;const l=lim(x.r);
+ e.textContent=n?`⚠ In ${x.f} — ${nameOf(x)}${l?' · '+l:''} · rules ›`:`⚠ Next rule FIR ${x.f} ${nameOf(x)} in ${fmt(x.t0-T)} (EET ${fmt(x.t0)}, ${zt(x.t0)})${l?' · '+l:''} ›`}
+// ---- 4. banner 10 min before each rule FIR and while inside it (live: GPS or clock only) ----
+var _omAI=alItems;alItems=function(){const it=_omAI();if(!(gOn||cOn))return it;const seen=alSeen();
+ OCC.forEach(o=>{if(o.r.info||T<o.t0-10||!(inside(o)||T<o.t0))return;const k='omc:'+o.r.id+':'+o.t0;if(seen.has(k))return;const l=lim(o.r);
+  it.push({k,t:`${o.f} ${nameOf(o)} ${T<o.t0?'in '+fmt(o.t0-T)+' (EET '+fmt(o.t0)+', '+zt(o.t0)+')':'— you are in it'}: ${l?l+'. ':''}${o.r.key.slice(0,2).join(' ')} (OM-C ${o.r.section}; Rules tab for more)`})});return it};
+var omSig='';function omAlert(){if(!(gOn||cOn))return;const sig=OCC.filter(o=>!o.r.info&&T>=o.t0-10&&(inside(o)||T<o.t0)).map(o=>o.r.id+o.t0).join();if(sig!==omSig){omSig=sig;alShow()}}
+// ---- 7. DIV and Nearest lists follow the diversion rules of the FIR you are in ----
+function omDiv(sel){const c=cur(),here=OCC.filter(o=>(o.r.divout||o.r.excl)&&inside(o));if(!here.length)return;const p=$('#pane');
+ let note='';here.forEach(o=>{if(o.r.divout)note+=`<div>⚠ <b>${esc(o.f)}</b>: ${esc(o.r.divout)} (OM-C ${o.r.section}).</div>`;if(o.r.excl)Object.entries(o.r.excl).forEach(([a,w])=>note+=`<div>⚠ <b>${esc(a)}</b> ${esc(w)}.</div>`)});
+ const h=p.querySelector('h3')||p.firstElementChild;if(h)h.insertAdjacentHTML('afterend',`<div class="k" style="color:#a86a00;margin:0 0 6px">${note}</div>`);
+ p.querySelectorAll(sel).forEach(row=>{const a=A[row.dataset.c];if(!a)return;let tag='';
+  here.forEach(o=>{if(o.r.excl&&o.r.excl[a.c]){row.classList.add('dvx');tag+=`<span class="omtag">not available (${esc(o.f)})</span>`}
+   else if(o.r.divout&&inPoly(o.f,a.la,a.lo))tag+=`<span class="omtag">inside ${esc(o.f)} — outside preferred if not time-critical</span>`});
+  if(tag){const b=row.querySelector('b');(b||row).insertAdjacentHTML('afterend',tag)}})}
+var _omDv=dvShow;dvShow=function(){_omDv();omDiv('.dvr')};
+var _omRN=renderNear;renderNear=function(){_omRN();omDiv('.row')};
+// ---- 9. Rules tab ----
+let rlSig='';
+function rlSt(o){if(inside(o))return['now','IN FIR · exit '+(o.t1>T?'in '+fmt(o.t1-T):'')];if(T>=o.t1)return['past','✓ passed'];return['next','in '+fmt(o.t0-T)]}
+function rlShow(focus,go){tab='rules';document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t==='rules'));const d=$('#dvb');if(d)d.classList.remove('on');
+ const p=$('#pane'),open=new Set([...p.querySelectorAll('.rl details[open]')].map(x=>x.dataset.k));
+ p.innerHTML=`<h3>Company rules on this route</h3><p class="k" style="margin-top:0">OM-C rules for the FIRs in this flight plan, in order. Times from the OFP FIR entry EETs${gOn&&G?'; “in FIR” from your GPS position and the (approximate) FIR outline':''}. Summary only — the OM-C text governs.</p>`+
+ OCC.map((o,i)=>{const[c,st]=rlSt(o),r=o.r,k=r.id+o.t0,l=lim(r);
+  return `<div class="rl ${c}${r.info?' info':''}" data-k="${k}" data-r="${r.id}"><span class="st" data-i="${i}">${esc(st)}</span><h4>${esc(o.f)} · ${esc(r.title)}</h4>
+  <div class="k">EET ${fmt(o.t0)}–${fmt(o.t1)} (${zt(o.t0)}–${zt(o.t1)}) · OM-C ${esc(r.section)}</div>${l?`<div class="lim">${esc(l)}</div>`:''}
+  <ul>${r.key.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${r.divout?`<div class="k">⚠ Diversions: ${esc(r.divout)}</div>`:''}${r.excl?Object.entries(r.excl).map(([a,w])=>`<div class="k">⚠ ${esc(a)} ${esc(w)}</div>`).join(''):''}
+  <details data-k="${k}"${open.has(k)?' open':''}><summary>Full OM-C text</summary><pre>${esc(r.text)}</pre></details></div>`}).join('')+`<p class="k">${esc(OMCS)}</p>`;
+ rlSig=OCC.map(o=>rlSt(o)[0]).join();
+ if(focus){const el=p.querySelector(`.rl[data-r="${focus}"]`);if(el){el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1600);if(go){p.scrollTop=el.offsetTop-p.offsetTop-6;if(innerWidth<=900)el.scrollIntoView({behavior:'smooth',block:'start'})}}}}
+function rlTick(){if(tab!=='rules')return;const sig=OCC.map(o=>rlSt(o)[0]).join();if(sig!==rlSig){rlShow();return}document.querySelectorAll('.rl .st').forEach(e=>{e.textContent=rlSt(OCC[+e.dataset.i])[1]})}
+(function(){const tb=document.querySelector('.tabs');if(!tb)return;const b=document.createElement('button');b.setAttribute('role','tab');b.dataset.t='rules';b.textContent='Rules';b.setAttribute('aria-selected','false');tb.appendChild(b);b.addEventListener('click',()=>rlShow())})();
+var _omA=apply;apply=function(){_omA();omDraw()};var _omU=update;update=function(){_omU();omNext();omDraw();omAlert();rlTick()};
+omDraw();omNext();
+})();

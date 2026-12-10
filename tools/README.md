@@ -49,6 +49,8 @@ Flights added before this change have no source copy: re-run `add` for them with
 ## Offline references
 Reference PDFs (e.g. the OM-C oceanic / NAT contingency pages) appear under **Reference** on the home screen and open in the same viewer as the OFP, with search and section tabs, and are saved for offline use. They are encrypted per device like flights.
 - Add or replace: `python3 tools/build_app.py ref <name> "<title>" <file.pdf>` (plaintext kept in the plaintext folder as `ref_<name>.pdf`, index in `refs.json`).
+- Optional 5th argument: section tabs, `"8.1.6.1:TAF table,8.1.7:Fuel policy"` (section number as it starts a heading line, then the chip label). Stored in the sealed meta; `ofp.html` makes a chip per section found. Without it a reference keeps the old tabs (or the oceanic defaults).
+- Current references: `oceanic` (OM-C 12.4 / NAT), `oma8` (OM-A ch 8 Rev 36), `oma7` (OM-A ch 7 Rev 36). Tab lists for oma7/oma8 are in the private store CLAUDE.md.
 - Remove: `python3 tools/build_app.py ref-remove <name>`.
 - The section tabs for references are the OM-C heading regexes in `ofp.html` (`RF?[...]`).
 

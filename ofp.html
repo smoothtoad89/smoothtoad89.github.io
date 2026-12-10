@@ -67,12 +67,13 @@ const dist=o=>{const r=o.d.getBoundingClientRect();return Math.abs(r.top+r.heigh
 let busy=false,again=false;
 async function update(){if(busy){again=true;return}busy=true;do{again=false;let cur=1;const near=[];
  for(const o of pages){const r=o.d.getBoundingClientRect();if(r.bottom>-innerHeight&&r.top<innerHeight*2)near.push(o);if(r.top<innerHeight/2)cur=+o.d.dataset.n}
- $('#pc').textContent='Page '+cur+' of '+doc.numPages+' · build 1450';near.sort((a,b)=>dist(a)-dist(b));for(const o of near)await draw(o)}while(again);busy=false}
+ $('#pc').textContent='Page '+cur+' of '+doc.numPages+' · build 1460';near.sort((a,b)=>dist(a)-dist(b));for(const o of near)await draw(o)}while(again);busy=false}
 let tmo;const later=()=>{clearTimeout(tmo);tmo=setTimeout(update,80)};
 addEventListener('scroll',later,{passive:true});addEventListener('resize',()=>{layout();later()});
 
 // quick-jump tabs: find each section heading's page and position from the PDF text
-const SECT=RF?[["Oceanic QRT",/^12\.4\.1 /],["ICAO contingency",/^12\.4\.2\.1 /],["Wx deviation",/^12\.4\.2\.2 /],["NAT general",/^12\.3\.4\.2\.1 /],["Pre-flight",/^12\.3\.4\.2\.2\.1 /],["Before OCA",/^12\.3\.4\.2\.2\.2 /],["In-flight cont.",/^12\.3\.4\.2\.3 /],["Polar",/^12\.3\.4\.2\.4 /],["NAT westbound",/^12\.3\.4\.2\.5\.1 /],["NAT eastbound",/^12\.3\.4\.2\.5\.2 /]]
+const STABS=(new URLSearchParams(location.search).get('s')||'').split(',').filter(Boolean).map(x=>{const i=x.indexOf(':');const n=x.slice(0,i);return [x.slice(i+1),new RegExp('^'+n.replace(/\./g,'\\.')+'\\s')]});
+const SECT=RF&&STABS.length?STABS:RF?[["Oceanic QRT",/^12\.4\.1 /],["ICAO contingency",/^12\.4\.2\.1 /],["Wx deviation",/^12\.4\.2\.2 /],["NAT general",/^12\.3\.4\.2\.1 /],["Pre-flight",/^12\.3\.4\.2\.2\.1 /],["Before OCA",/^12\.3\.4\.2\.2\.2 /],["In-flight cont.",/^12\.3\.4\.2\.3 /],["Polar",/^12\.3\.4\.2\.4 /],["NAT westbound",/^12\.3\.4\.2\.5\.1 /],["NAT eastbound",/^12\.3\.4\.2\.5\.2 /]]
  :BR?[["Weather",/Weather — does it affect/],["Summary",/^1\. Executive summary/],["Risks",/Risk items, highest first/],["Fuel & weights",/^2\. Flight snapshot/],["MEL",/^3\. CDL and MEL/],["Departure",/^4\. Departure weather/],["Arrival",/^5\. Arrival weather/],["En route",/^6\. En-route weather/],["OM rules",/^6a\. Company rules/],["Ladder",/^7\. Diversion ladder/],["Where to go",/Where do I go now/],["Chart",/distance to nearest diversion field/],["DP",/^OFP depressuri[sz]ation decision point/i],["Segments",/^Segment detail/],["NOTAMs",/^8\. NOTAMs/],["Alternates",/^9\. Alternate-by-alternate/],["Appendix",/^11\. Appendix/]]
  :[["OFP",/^AWY\s+TRM\s+DIST/],["Altn route",/ROUTE TO DESTINATION ALTERNATE/],["Winds",/^CLIMB\s/],["ATC FPL",/^ATC Flight Plan/],["Dispatch",/^Dispatch Information/],["Weather",/LIDO\/WEATHER SERVICE/],["Dep NOTAM",/^DEPARTURE AIRPORT$/],["Dest NOTAM",/^DESTINATION AIRPORT$/],["Altn NOTAM",/^DESTINATION ALTERNATE\(S\)$/],["Enroute apts",/^ENROUTE AIRPORT\(S\)$/],["FIR NOTAM",/^AREA ENROUTE DEPARTURE/],["Charts",null]];
 const CH=[];

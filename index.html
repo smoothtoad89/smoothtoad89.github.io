@@ -137,7 +137,7 @@ details.help ul{margin:0;padding:0 16px 12px 34px}details.help li{margin:6px 0;c
 <div class="sec"><h2>Earlier</h2><button id="edb" hidden>Edit</button></div><div id="old"></div>
 <p id="hid" hidden></p>
 <div id="refw" hidden><div class="sec"><h2>Reference</h2></div><div id="refs"></div></div>
-<details class="help"><summary>Using Flight Maps <span style="font-weight:400;color:var(--mute);font-size:12px">· build 1450</span></summary><ul>
+<details class="help"><summary>Using Flight Maps <span style="font-weight:400;color:var(--mute);font-size:12px">· build 1460</span></summary><ul>
 <li>Open this app once on Wi-Fi or data before each flight. New flights and fixes download and are saved for offline use (look for <span class="ok">✓ saved offline</span>).</li>
 <li>In flight, GPS works in airplane mode on a cellular iPad. Allow location when asked. If it never gets a fix, check Settings › Privacy &amp; Security › Location Services › Safari Websites › While Using, or use <b>CLK</b> on the map.</li>
 <li>To remove a flight from this device, tap <b>Edit</b> next to Earlier, then <b>Delete</b>. “Show deleted” brings it back.</li>
@@ -250,7 +250,7 @@ async function render(list,online,upd){LAST={items:list,online,updated:upd};cons
  if(locked||(!rows.length&&!nh))setup(locked);else $('#setup').hidden=true;
  const pl=$('#pill');pl.className='pill'+(online?'':' off');$('#st').textContent=(online?'Up to date':'Offline — saved flights')+(upd?' · '+upd.slice(11).replace('Z','')+'Z':'');$('#up').classList.remove('spin')}
 async function refsR(refs){const out=[];for(const it of refs||[]){let m=null;try{const t=await FM.open(K,it.meta);if(t)m=JSON.parse(t)}catch(e){}if(!m)continue;const s=await saved(it);
- out.push(`<div class="row"><div class="mid"><div class="l1"><em style="font-size:15px">${esc(m.title)}</em></div><div class="l2" style="font-size:12.5px;color:var(--mute)">${s?'<span class="ok">✓ saved offline</span>':'Not saved yet'}</div></div><div class="ra"><a href="ofp.html?f=${encodeURIComponent(it.file)}&t=${encodeURIComponent(m.title)}">Open</a></div></div>`)}
+ out.push(`<div class="row"><div class="mid"><div class="l1"><em style="font-size:15px">${esc(m.title)}</em></div><div class="l2" style="font-size:12.5px;color:var(--mute)">${s?'<span class="ok">✓ saved offline</span>':'Not saved yet'}</div></div><div class="ra"><a href="ofp.html?f=${encodeURIComponent(it.file)}&t=${encodeURIComponent(m.title)}${m.tabs?'&s='+encodeURIComponent(m.tabs):''}">Open</a></div></div>`)}
  $('#refs').innerHTML=out.join('');$('#refw').hidden=!out.length}
 async function load(){$('#st').textContent='Checking for updates…';$('#pill').className='pill busy';$('#up').classList.add('spin');let data=null,online=false;
  try{const r=await fetch('flights.json?t='+Date.now(),{cache:'no-store'});if(r.ok){const cp=r.clone();data=await r.json();online=true;try{(await caches.open(C)).put('flights.json',cp)}catch(e){}}}catch(e){}

@@ -143,9 +143,10 @@ elif cmd=='remove':
     json.dump(plain,open(P+'/index.json','w'),indent=1,ensure_ascii=False);print('removed',fid)
 elif cmd=='ref':
     # add or replace an offline reference PDF (e.g. OM-C quick-reference pages): ref <name> <title> <path.pdf>
-    name,title,src=sys.argv[2:5];refs=jload(P+'/refs.json',{})
+    # optional 6th arg: section tabs "8.1.3.3:Planning minima,8.1.6.1:TAF table" (kept inside the sealed meta)
+    name,title,src=sys.argv[2:5];refs=jload(P+'/refs.json',{});tabs=sys.argv[5] if len(sys.argv)>5 else refs.get(name,{}).get('tabs','')
     f=refs.get(name,{}).get('file') or 'f/%s.json'%secrets.token_hex(8)
-    shutil.copyfile(src,P+'/ref_'+name+'.pdf');refs[name]={"file":f,"title":title}
+    shutil.copyfile(src,P+'/ref_'+name+'.pdf');refs[name]={"file":f,"title":title,"tabs":tabs}
     json.dump(refs,open(P+'/refs.json','w'),indent=1,ensure_ascii=False);print('reference',name,'saved')
 elif cmd=='ref-remove':
     name=sys.argv[2];refs=jload(P+'/refs.json',{});v=refs.pop(name,None)
@@ -181,7 +182,7 @@ for name,v in jload(P+'/refs.json',{}).items():
     o=v['file'].replace('.json','o.json')
     json.dump({"body":seal(open(P+'/ref_'+name+'.pdf','rb').read())},open(R+'/'+o,'w'))
     json.dump({"ref":1,"ofp":o,"ofpname":"Reference.pdf"},open(R+'/'+v['file'],'w'))
-    refl.append({"file":v['file'],"extra":[o],"meta":seal(json.dumps({"title":v['title'],"name":name},ensure_ascii=False).encode())})
+    refl.append({"file":v['file'],"extra":[o],"meta":seal(json.dumps({"title":v['title'],"name":name,"tabs":v.get('tabs','')},ensure_ascii=False).encode())})
 out={"updated":datetime.datetime.now(datetime.UTC).strftime('%Y-%m-%dT%H:%MZ'),"items":items,"refs":refl}
 cfgp=P+'/config.json'
 if os.path.exists(cfgp):out['cfg']=seal(open(cfgp,'rb').read())

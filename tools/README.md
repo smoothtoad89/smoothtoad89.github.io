@@ -60,3 +60,6 @@ Each map gets the OM-C FIR transit rules for the FIRs in its flight plan (`var O
 - DIV and Nearest: notes and tags from `divout` (diversions outside the FIR) and `excl` (fields not available while transiting);
 - Rules tab: every rule in time order with status (passed / in FIR / in h:mm), key points and the full OM-C text.
 Rules with `info` get no outline or banner. After a new `omc_fir.json`, run `build_app.py rebuild`.
+
+## OM-A fuel policy in the Fuel tab
+Specs carry `cfg.frf` (final reserve, t) and `cfg.altf` (alternate fuel, t) from the OFP FRSV/ALTN lines. The Fuel tab compares the projected landing fuel with alternate + final reserve (OM-A 8.3.7.2.1) and final reserve (MINIMUM FUEL / MAYDAY FUEL, 8.3.7.4–5). With GPS or CLK on, an alert reminds you when no fuel check has been logged for 60 min (8.3.7.1).

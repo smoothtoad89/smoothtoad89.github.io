@@ -300,13 +300,15 @@ function moraBar(){if(MW.length<3)return;let b=$('#morab');if(!b){$('.ctl').inse
 // ---- 3. Fuel log ----
 const FLK='fm_fuel_'+(document.documentElement.dataset.fdate||'')+'_'+D.TO;
 function flGet(){try{return JSON.parse(lsGet(FLK,'[]'))||[]}catch(e){return[]}}
-const XF=CFG.xf!=null?CFG.xf:0,RF=D.prof[D.prof.length-1].r;
+const XF=CFG.xf!=null?CFG.xf:0,RF=D.prof[D.prof.length-1].r,FRF=CFG.frf!=null?CFG.frf:null;
 function flExp(t){return at(Math.max(0,Math.min(EMAX,t))).r+XF}
 function flShow(){tab='fuel';document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t==='fuel'));
  const L=flGet().sort((a,b)=>a.t-b.t);let proj='';
  if(L.length){const l=L[L.length-1],dl=l.f-flExp(l.t);let rate=0;if(L.length>1){const f=L[0],df=f.f-flExp(f.t);if(l.t-f.t>=10)rate=(dl-df)/(l.t-f.t)}
   const land=RF+XF+dl+rate*(EMAX-l.t);
-  proj=`<p style="margin:8px 0"><b>Projected landing fuel: ${land.toFixed(1)} t</b> (plan ${(RF+XF).toFixed(1)} t with contingency and extra unused). Now ${dl>=0?'+':''}${dl.toFixed(1)} t vs plan${L.length>1&&rate?`, trend ${rate>0?'+':''}${(rate*60).toFixed(2)} t/h`:''}.<br><span class="k">Alternate + final reserve (OFP REMF at destination): ${RF.toFixed(1)} t.${land<RF+1?' <b style="color:var(--bad)">Projected within 1 t of it.</b>':''}</span></p>`}
+  proj=`<p style="margin:8px 0"><b>Projected landing fuel: ${land.toFixed(1)} t</b> (plan ${(RF+XF).toFixed(1)} t with contingency and extra unused). Now ${dl>=0?'+':''}${dl.toFixed(1)} t vs plan${L.length>1&&rate?`, trend ${rate>0?'+':''}${(rate*60).toFixed(2)} t/h`:''}.<br><span class="k">Alternate + final reserve (OFP REMF at destination): ${RF.toFixed(1)} t${FRF!=null?` · final reserve ${FRF.toFixed(1)} t`:''}.${land<RF+1&&land>=RF?' <b style="color:var(--bad)">Projected within 1 t of it.</b>':''}</span></p>`+
+  (land<RF?`<p style="margin:6px 0;padding:6px 8px;border-left:4px solid ${FRF!=null&&land<FRF+1?'var(--bad)':'var(--warn)'};background:var(--card)"><b>Projected landing fuel below alternate + final reserve.</b> Continue to the destination only if a safe landing can be made at two different aerodromes with at least final reserve fuel (OM-A 8.3.7.2.1); otherwise consider speed/CI, directs, a better FL or a closer alternate (8.3.7.1).`+
+   (FRF!=null&&land<FRF+1?`<br><b style="color:var(--bad)">Near final reserve (${FRF.toFixed(1)} t).</b> When committed to land and any change could mean landing below FRF: declare <b>MINIMUM FUEL</b> (8.3.7.4). If the fuel at the nearest aerodrome where a safe landing can be made would be below FRF: <b>MAYDAY MAYDAY MAYDAY FUEL</b> (8.3.7.5).`:'')+`</p>`:'')}
  $('#pane').innerHTML=`<div class="fl"><h3>Fuel log</h3><p class="k" style="margin-top:0">Enter fuel on board. It is logged at the current EET ${fmt(T)} (${zt(T)}) — GPS, clock or slider — and compared with OFP REMF + ${XF.toFixed(1)} t (contingency and extra fuel).</p>
  <input id="flin" inputmode="decimal" placeholder="FOB t"> <button id="flgo">Log at ${fmt(T)}</button>${proj}
  <table><tr><th>Time</th><th>EET</th><th>FOB</th><th>Plan</th><th>Diff</th><th></th></tr>${L.map((e,i)=>{const x=flExp(e.t),df=e.f-x;return `<tr><td>${esc(e.z)}</td><td>${fmt(e.t)}</td><td>${e.f.toFixed(1)}</td><td>${x.toFixed(1)}</td><td style="color:${df<-0.5?'var(--bad)':df>0.5?'var(--ok)':'inherit'}">${df>=0?'+':''}${df.toFixed(1)}</td><td><a href="#" data-del="${i}">✕</a></td></tr>`}).join('')}</table>
@@ -506,3 +508,8 @@ function rlTick(){if(tab!=='rules')return;const sig=OCC.map(o=>rlSt(o)[0]).join(
 var _omA=apply;apply=function(){_omA();omDraw()};var _omU=update;update=function(){_omU();omNext();omDraw();omAlert();rlTick()};
 omDraw();omNext();
 })();
+
+// ---- OM-A 8.3.7.1: fuel checks at intervals not exceeding 60 min (reminder when GPS or clock is on) ----
+(function(){var _fAI=alItems;alItems=function(){const it=_fAI();if(!(gOn||cOn)||T<60||T>EMAX-20)return it;
+ const L=flGet(),last=L.length?Math.max(...L.map(e=>e.t)):0;if(T-last<60)return it;const k='fuel:'+Math.floor((T-last)/60)+':'+last;
+ if(alSeen().has(k))return it;it.push({k,t:`No fuel check logged for ${fmt(T-last)} — OM-A 8.3.7.1 asks for one at least every 60 min. Log FOB in the Fuel tab.`});return it}})();

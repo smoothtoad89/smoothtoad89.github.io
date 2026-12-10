@@ -6,6 +6,6 @@
  const k=await FM.key();const mj=await FM.getJ(f);let html;
  if(v==='brief'){if(!mj.brief)throw new Error('No briefing saved for this flight.');html=await FM.open(k,(await FM.getJ(mj.brief)).body);if(html!=null)html=html.replace('<html','<html data-map="'+f+'" data-pdf="'+(mj.pdf||'')+'" data-pdfname="'+(mj.pdfname||'Briefing.pdf')+'"')}
  else{html=await FM.open(k,mj.body);if(html!=null&&mj.brief)html=html.replace('<html','<html data-brief="1"')}
- if(html==null)throw new Error('This flight is not unlocked for this device (device '+k.id+'). Send that number and the device code from the Flights page to Claude.');
+ if(html==null)throw new Error('This flight is not unlocked for this device (device '+k.id+'). Send that number and the device code from the Flights page to the person who manages this app.');
  document.open();document.write(html);document.close();}catch(e){m.innerHTML=String(e.message||e)+'<br><br><a href="index.html">‹ Flights</a>'}})();
 </script></body></html>

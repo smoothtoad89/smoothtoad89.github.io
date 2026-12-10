@@ -98,3 +98,9 @@ group in force in bold green from the aircraft, with fix levels and alternate di
 force; the Escape tab (or a DARD tab when the flight has no OFP DPs) lists every route. **DARD** toggle in the button column
 (`fm_dard`). Group in force: the nearer of the last position passed (its "after" group) and the next one (its "before" group).
 Plain-language "What to do now" (`window.dardDo`): turn back or carry on (with the turn side when a group has `turn`, e.g. west of track at GOT30), the ESCRT to the nearest alternate without adverse weather, minimum levels fix by fix, other options with weather, and the next change. Short form in the DP box; full card at the top of the tab, where the position and group in force are highlighted and the rest dimmed.
+
+### Devices: names, opt-in, removal
+- `build_app.py device <code> [NAME] [--optin]`: add a device. `--optin` = it gets the app and its config only; no flight or reference until shared.
+- `build_app.py share|unshare <NAME|id> <flight id | ref:<name> | all-refs>`: give or take away one item for an opt-in device.
+- `build_app.py device-remove <NAME|id>`: drop a device and re-encrypt everything without it. `device-name <id> <NAME>` names an existing one; `devices` lists them.
+- Names and share lists are kept only in the plaintext folder (`devices_meta.json`), never in the repo. The home screen on an opt-in device shows "No flights shared with this device yet" instead of the set-up box.

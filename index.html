@@ -137,7 +137,7 @@ details.help ul{margin:0;padding:0 16px 12px 34px}details.help li{margin:6px 0;c
 <div class="sec"><h2>Earlier</h2><button id="edb" hidden>Edit</button></div><div id="old"></div>
 <p id="hid" hidden></p>
 <div id="refw" hidden><div class="sec"><h2>Reference</h2></div><div id="refs"></div></div>
-<details class="help"><summary>Using Flight Maps <span style="font-weight:400;color:var(--mute);font-size:12px">· build 1510</span></summary><ul>
+<details class="help"><summary>Using Flight Maps <span style="font-weight:400;color:var(--mute);font-size:12px">· build 1511</span></summary><ul>
 <li>Open this app once on Wi-Fi or data before each flight. New flights and fixes download and are saved for offline use (look for <span class="ok">✓ saved offline</span>).</li>
 <li>In flight, GPS works in airplane mode on a cellular iPad. Allow location when asked. If it never gets a fix, check Settings › Privacy &amp; Security › Location Services › Safari Websites › While Using, or use <b>CLK</b> on the map.</li>
 <li>To remove a flight from this device, tap <b>Edit</b> next to Earlier, then <b>Delete</b>. “Show deleted” brings it back.</li>
@@ -157,7 +157,7 @@ async function delF(file,title){if(!confirm('Delete '+title+' from this device?\
  try{const c=await caches.open(C);const it=(LAST&&LAST.items||[]).find(i=>i.file===file);for(const fl of [file].concat(it&&it.extra||[],[file.replace('.json','b.json'),file.replace('.json','p.json')]))await c.delete(fl,{ignoreSearch:true})}catch(e){}
  if(LAST)render(LAST.items,LAST.online,LAST.updated)}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c])}
-async function cacheAll(items){if(!('caches' in window))return;const c=await caches.open(C);for(const it of items){if(hidL().includes(it.file))continue;for(const fl of [it.file].concat(it.extra||[])){try{const r=await fetch(fl+'?t='+Date.now(),{cache:'no-store'});if(r.ok)await c.put(fl,r)}catch(e){}}}}
+async function cacheAll(items){if(!('caches' in window))return;const c=await caches.open(C);for(const it of items){if(hidL().includes(it.file))continue;if(K&&it.meta&&it.meta.keys&&!it.meta.keys[K.id])continue;for(const fl of [it.file].concat(it.extra||[])){try{const r=await fetch(fl+'?t='+Date.now(),{cache:'no-store'});if(r.ok)await c.put(fl,r)}catch(e){}}}}
 async function saved(it){if(!('caches' in window))return false;const c=await caches.open(C);return !!(await c.match(it.file))}
 function setup(n){const b=$('#setup');b.hidden=false;b.innerHTML=`<b>Set up this device</b><p style="margin:6px 0">Flights are encrypted so only your devices can read them. ${n?'This device can’t open '+n+' flight'+(n>1?'s':'')+' yet. ':''}Copy this device code and send it to Claude in the chat. It’s a public key: safe to share, and it can only lock flights for this device, never unlock them.</p><textarea id="code" readonly style="width:100%;height:70px;font:12px ui-monospace,Menlo,monospace">${FM.code(K)}</textarea><button id="cp">Copy device code</button> <small style="color:var(--mute)">This device: <b>${K.id}</b>. Already sent a code? If Claude unlocked a different number, this app made a new key — send this one.</small><p style="margin:6px 0;font-size:13px;color:var(--mute)">Do this in the Home Screen app, not in a Safari tab: they keep separate keys.</p>`;
  $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(FM.code(K));$('#cp').textContent='Copied ✓'}catch(e){$('#code').select()}}}
@@ -234,8 +234,8 @@ function hero(m,it,p,s,u,last){const now=Date.now();const [c,t]=status(p,now);co
 function row(m,it,p,s,u){return `<div class="row"><div class="dt"><b>${p.dd?String(p.dd).padStart(2,'0'):'–'}</b><span>${p.mo?MON[p.mo-1]:''}</span></div>
  <a class="mid" href="${u}"><div class="l1"><b>${esc(p.fn)}</b>${p.from&&p.to?`<em>${esc(p.from)}<i>→</i>${esc(p.to)}</em>`:''}</div><div class="l2">${p.fc?esc(p.fc+' → '+p.tc):esc(m.route)}${p.dep?' · '+z(p.dep)+'–'+(p.arr?z(p.arr):'')+'Z':''}${s?'':' · <span class="no">not saved</span>'}</div></a>
  <div class="ra"><a href="${u}">Map</a>${m.brief?`<a href="ofp.html?f=${encodeURIComponent(it.file)}&d=brief">Brief</a>`:''}${m.ofp?`<a href="ofp.html?f=${encodeURIComponent(it.file)}">OFP</a>`:''}<button class="del" data-f="${esc(it.file)}" data-t="${esc(m.title)}">Delete</button></div></div>`}
-async function render(list,online,upd){LAST={items:list,online,updated:upd};const H=hidL();let nh=0;const now=Date.now(),today=new Date().toISOString().slice(0,10);const up=[],old=[];let locked=0;const rows=[];
- for(const it of list){if(H.includes(it.file)){nh++;continue}let m=null;try{const t=await FM.open(K,it.meta);if(t)m=JSON.parse(t)}catch(e){}if(!m){locked++;continue}rows.push([m,it,parse(m)])}
+var FMREG=false;async function render(list,online,upd){LAST={items:list,online,updated:upd};const H=hidL();let nh=0;const now=Date.now(),today=new Date().toISOString().slice(0,10);const up=[],old=[];let locked=0;const rows=[];
+ for(const it of list){if(H.includes(it.file)){nh++;continue}let m=null;try{const t=await FM.open(K,it.meta);if(t)m=JSON.parse(t)}catch(e){}if(!m){if(!(FMREG&&K&&!(it.meta&&it.meta.keys||{})[K.id]))locked++;continue}rows.push([m,it,parse(m)])}
  ROUTES=rows.filter(r=>Array.isArray(r[0].pts)&&r[0].pts.length>1).map(r=>r[0].pts);
  const key=r=>r[2].dep||Date.parse(r[0].date)||0;rows.sort((a,b)=>key(a)-key(b));
  for(const [m,it,p] of rows){const s=await saved(it);const u='flight.html?f='+encodeURIComponent(it.file);
@@ -247,7 +247,7 @@ async function render(list,online,upd){LAST={items:list,online,updated:upd};cons
  $('#old').innerHTML=old.join('')||'<div class="empty">None.</div>';$('#edb').hidden=!rows.length;
  document.querySelectorAll('button.del').forEach(b=>b.onclick=()=>delF(b.dataset.f,b.dataset.t));
  const hp=$('#hid');if(nh){hp.hidden=false;hp.innerHTML=nh+' deleted flight'+(nh>1?'s':'')+' hidden on this device · <a href="#" id="sh">Show deleted</a>';$('#sh').onclick=async e=>{e.preventDefault();hidS([]);await render(list,online,upd);if(online)cacheAll(list)}}else hp.hidden=true;
- if(locked||(!rows.length&&!nh))setup(locked);else $('#setup').hidden=true;
+ if(locked||(!rows.length&&!nh&&!FMREG))setup(locked);else if(!rows.length&&!nh&&FMREG){const b=$('#setup');b.hidden=false;b.innerHTML='<b>No flights shared with this device yet</b><p style="margin:6px 0">This device ('+esc(K.id)+') is set up. Flights appear here when Claude is asked to share them with it.</p>'}else $('#setup').hidden=true;
  const pl=$('#pill');pl.className='pill'+(online?'':' off');$('#st').textContent=(online?'Up to date':'Offline — saved flights')+(upd?' · '+upd.slice(11).replace('Z','')+'Z':'');$('#up').classList.remove('spin')}
 async function refsR(refs){const out=[];for(const it of refs||[]){let m=null;try{const t=await FM.open(K,it.meta);if(t)m=JSON.parse(t)}catch(e){}if(!m)continue;const s=await saved(it);
  out.push(`<div class="row"><div class="mid"><div class="l1"><em style="font-size:15px">${esc(m.title)}</em></div><div class="l2" style="font-size:12.5px;color:var(--mute)">${s?'<span class="ok">✓ saved offline</span>':'Not saved yet'}</div></div><div class="ra"><a href="ofp.html?f=${encodeURIComponent(it.file)}&t=${encodeURIComponent(m.title)}${m.tabs?'&s='+encodeURIComponent(m.tabs):''}">Open</a></div></div>`)}
@@ -256,7 +256,7 @@ async function load(){$('#st').textContent='Checking for updates…';$('#pill').
  try{const r=await fetch('flights.json?t='+Date.now(),{cache:'no-store'});if(r.ok){const cp=r.clone();data=await r.json();online=true;try{(await caches.open(C)).put('flights.json',cp)}catch(e){}}}catch(e){}
  if(!data){try{const c=await caches.open(C);const m=await c.match('flights.json');if(m)data=await m.json()}catch(e){}}
  if(!data){$('#st').textContent='No flights saved yet. Open once with a connection.';$('#pill').className='pill off';$('#up').classList.remove('spin');return}
- try{await render(data.items,online,data.updated);await refsR(data.refs)}catch(e){$('#st').textContent='Error: '+(e.message||e)}if(online){await cacheAll(data.items.concat(data.refs||[]));await render(data.items,true,data.updated);await refsR(data.refs)}}
+ FMREG=!!(data.cfg&&data.cfg.keys&&K&&data.cfg.keys[K.id]);try{await render(data.items,online,data.updated);await refsR(data.refs)}catch(e){$('#st').textContent='Error: '+(e.message||e)}if(online){await cacheAll(data.items.concat(data.refs||[]));await render(data.items,true,data.updated);await refsR(data.refs)}}
 $('#up').addEventListener('click',async()=>{if('serviceWorker' in navigator){const r=await navigator.serviceWorker.getRegistration();if(r)r.update().catch(()=>{})}load()});
 $('#edb').onclick=()=>{const on=$('#wrap').classList.toggle('editing');$('#edb').textContent=on?'Done':'Edit'};
 $('#thb').onclick=()=>{const cur=document.documentElement.dataset.theme||'';const dark=cur?cur==='dark':matchMedia('(prefers-color-scheme:dark)').matches;const v=dark?'light':'dark';document.documentElement.dataset.theme=v;try{localStorage.setItem('fm_theme',v)}catch(e){};dkSet()};

@@ -13,9 +13,15 @@ b64=lambda b:base64.urlsafe_b64encode(b).rstrip(b'=').decode()
 ub64=lambda s:base64.urlsafe_b64decode(s+'='*(-len(s)%4))
 def jload(p,d):return json.load(open(p)) if os.path.exists(p) else d
 devs=jload(R+'/devices.json',{"devices":{}})
-def seal(data):
+DM=jload(P+'/devices_meta.json',{})  # private: device names and opt-in lists (never in the repo)
+def allowed(i,scope):
+    m=DM.get(i,{})
+    return scope is None or not m.get('optin') or scope in m.get('share',[])
+def seal(data,scope=None):
+    # scope: None = every device (app config); a flight id or 'ref:<name>' = every device except opt-in devices not given it
     k=AESGCM.generate_key(256);iv=secrets.token_bytes(12);ct=AESGCM(k).encrypt(iv,data,None);keys={}
     for i,n in devs['devices'].items():
+        if not allowed(i,scope):continue
         pub=rsa.RSAPublicNumbers(65537,int.from_bytes(ub64(n),'big')).public_key()
         keys[i]=b64(pub.encrypt(k,padding.OAEP(mgf=padding.MGF1(hashes.SHA256()),algorithm=hashes.SHA256(),label=None)))
     return {"iv":b64(iv),"ct":b64(ct),"keys":keys}
@@ -157,35 +163,69 @@ elif cmd=='ref-remove':
     json.dump(refs,open(P+'/refs.json','w'),indent=1,ensure_ascii=False);print('reference',name,'removed')
 elif cmd=='config':
     k,v=sys.argv[2],sys.argv[3];c=jload(P+'/config.json',{});c[k]=v;json.dump(c,open(P+'/config.json','w'));print('config',k,'set')
+elif cmd=='devices':
+    for i in devs['devices']:
+        m=DM.get(i,{});print(i,m.get('name','(unnamed)'),'opt-in: '+(', '.join(m.get('share',[])) or 'nothing shared') if m.get('optin') else 'gets everything')
+elif cmd in('share','unshare'):
+    # share <device name|id> <flight id | ref:<name> | all-refs>  (opt-in devices only)
+    who,what=sys.argv[2],sys.argv[3];i=next((k for k,m in DM.items() if k==who or m.get('name','').lower()==who.lower()),who if who in devs['devices'] else None)
+    if not i or i not in devs['devices']:sys.exit('no such device: '+who)
+    m=DM.setdefault(i,{});
+    if not m.get('optin'):sys.exit(m.get('name',i)+' already gets everything')
+    W=['ref:'+n for n in jload(P+'/refs.json',{})] if what=='all-refs' else [what]
+    for w in W:
+        if w.startswith('ref:') and w[4:] not in jload(P+'/refs.json',{}):sys.exit('no such reference: '+w)
+        if not w.startswith('ref:') and w not in plain:sys.exit('no such flight: '+w)
+    sh=m.setdefault('share',[])
+    for w in W:
+        if cmd=='share' and w not in sh:sh.append(w)
+        if cmd=='unshare' and w in sh:sh.remove(w)
+    json.dump(DM,open(P+'/devices_meta.json','w'),indent=1);print(m.get('name',i),'now has:',', '.join(sh) or 'nothing')
+elif cmd=='device-remove':
+    who=sys.argv[2];i=next((k for k,m in DM.items() if k==who or m.get('name','').lower()==who.lower()),who)
+    if i not in devs['devices']:sys.exit('no such device: '+who)
+    devs['devices'].pop(i);DM.pop(i,None);json.dump(devs,open(R+'/devices.json','w'),indent=1);json.dump(DM,open(P+'/devices_meta.json','w'),indent=1);print('device',who,'removed')
+elif cmd=='device-name':
+    i,name=sys.argv[2],sys.argv[3]
+    if i not in devs['devices']:sys.exit('no such device id: '+i)
+    DM.setdefault(i,{})['name']=name;json.dump(DM,open(P+'/devices_meta.json','w'),indent=1);print(i,'named',name)
 elif cmd=='device':
+    # device <code> [name] [--optin]: --optin = gets no flights or references until shared with 'share'
+    optin='--optin' in sys.argv;sys.argv=[a for a in sys.argv if a!='--optin']
     m=re.fullmatch(r'FMKEY1\.([0-9a-f]{8})\.([A-Za-z0-9_-]{300,})',sys.argv[2].strip())
     if not m:sys.exit('bad device code')
     n=m.group(2)
     if b64(hashlib.sha256(n.encode()).digest())[:0]=='' and hashlib.sha256(n.encode()).hexdigest()[:8]!=m.group(1):sys.exit('device code checksum mismatch')
-    devs['devices'][m.group(1)]=n;json.dump(devs,open(R+'/devices.json','w'),indent=1);print('device',m.group(1),'added')
+    devs['devices'][m.group(1)]=n;json.dump(devs,open(R+'/devices.json','w'),indent=1)
+    if len(sys.argv)>3 or optin:
+        d=DM.setdefault(m.group(1),{})
+        if len(sys.argv)>3:d['name']=sys.argv[3]
+        if optin:d['optin']=True;d.setdefault('share',[])
+        json.dump(DM,open(P+'/devices_meta.json','w'),indent=1)
+    print('device',m.group(1),'added'+(' as '+DM.get(m.group(1),{}).get('name','') if DM.get(m.group(1),{}).get('name') else '')+(' (opt-in: nothing shared yet)' if optin else ''))
 fl=jload(R+'/flights.json',{})
 items=[]  # rebuilt from the plaintext index, so removed flights drop out
 for fid,v in plain.items():
     html=open(P+'/'+fid+'.html','rb').read()
-    mj={"body":seal(html)};extra=[]
+    mj={"body":seal(html,fid)};extra=[]
     if v.get('brief') and os.path.exists(P+'/'+fid+'.brief.html'):
-        json.dump({"body":seal(open(P+'/'+fid+'.brief.html','rb').read())},open(R+'/'+v['brief'],'w'));mj['brief']=v['brief'];extra.append(v['brief'])
+        json.dump({"body":seal(open(P+'/'+fid+'.brief.html','rb').read(),fid)},open(R+'/'+v['brief'],'w'));mj['brief']=v['brief'];extra.append(v['brief'])
     if v.get('pdf') and os.path.exists(P+'/'+fid+'.pdf'):
-        json.dump({"body":seal(open(P+'/'+fid+'.pdf','rb').read())},open(R+'/'+v['pdf'],'w'));mj['pdf']=v['pdf'];mj['pdfname']=v.get('pdfname','Briefing.pdf');extra.append(v['pdf'])
+        json.dump({"body":seal(open(P+'/'+fid+'.pdf','rb').read(),fid)},open(R+'/'+v['pdf'],'w'));mj['pdf']=v['pdf'];mj['pdfname']=v.get('pdfname','Briefing.pdf');extra.append(v['pdf'])
     if v.get('ofp') and os.path.exists(P+'/'+fid+'.ofp.pdf'):
-        json.dump({"body":seal(open(P+'/'+fid+'.ofp.pdf','rb').read())},open(R+'/'+v['ofp'],'w'));mj['ofp']=v['ofp'];mj['ofpname']=v.get('ofpname','OFP.pdf');extra.append(v['ofp'])
+        json.dump({"body":seal(open(P+'/'+fid+'.ofp.pdf','rb').read(),fid)},open(R+'/'+v['ofp'],'w'));mj['ofp']=v['ofp'];mj['ofpname']=v.get('ofpname','OFP.pdf');extra.append(v['ofp'])
     json.dump(mj,open(R+'/'+v['file'],'w'))
-    items.append({"file":v['file'],"extra":extra,"meta":seal(json.dumps(v['meta'],ensure_ascii=False).encode())})
+    items.append({"file":v['file'],"extra":extra,"meta":seal(json.dumps(v['meta'],ensure_ascii=False).encode(),fid)})
 refl=[]  # offline references: same file shape as a flight's main JSON, so ofp.html opens them (ref:1 marks them)
 for name,v in jload(P+'/refs.json',{}).items():
     if not os.path.exists(P+'/ref_'+name+'.pdf'):continue
     o=v['file'].replace('.json','o.json')
-    json.dump({"body":seal(open(P+'/ref_'+name+'.pdf','rb').read())},open(R+'/'+o,'w'))
+    json.dump({"body":seal(open(P+'/ref_'+name+'.pdf','rb').read(),'ref:'+name)},open(R+'/'+o,'w'))
     json.dump({"ref":1,"ofp":o,"ofpname":"Reference.pdf"},open(R+'/'+v['file'],'w'))
-    refl.append({"file":v['file'],"extra":[o],"meta":seal(json.dumps({"title":v['title'],"name":name,"tabs":v.get('tabs','')},ensure_ascii=False).encode())})
+    refl.append({"file":v['file'],"extra":[o],"meta":seal(json.dumps({"title":v['title'],"name":name,"tabs":v.get('tabs','')},ensure_ascii=False).encode(),'ref:'+name)})
 out={"updated":datetime.datetime.now(datetime.UTC).strftime('%Y-%m-%dT%H:%MZ'),"items":items,"refs":refl}
 cfgp=P+'/config.json'
 if os.path.exists(cfgp):out['cfg']=seal(open(cfgp,'rb').read())
 elif fl.get('cfg'):out['cfg']=fl['cfg']
 json.dump(out,open(R+'/flights.json','w'),indent=1)
-print('flights:',len(items),'refs:',len(refl),'devices:',len(devs['devices']))
+print('flights:',len(items),'refs:',len(refl),'devices:',str(len(devs['devices']))+(' (opt-in: '+', '.join(DM[i].get('name',i) for i in devs['devices'] if DM.get(i,{}).get('optin'))+')' if any(DM.get(i,{}).get('optin') for i in devs['devices']) else ''))

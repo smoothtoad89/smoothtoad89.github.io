@@ -16,7 +16,7 @@ devs=jload(R+'/devices.json',{"devices":{}})
 DM=jload(P+'/devices_meta.json',{})  # private: device names and opt-in lists (never in the repo)
 def allowed(i,scope):
     m=DM.get(i,{})
-    return scope is None or not m.get('optin') or scope in m.get('share',[])
+    return scope is None or not m.get('optin') or scope in m.get('share',[]) or (m.get('refs')=='all' and scope.startswith('ref:'))
 def seal(data,scope=None):
     # scope: None = every device (app config); a flight id or 'ref:<name>' = every device except opt-in devices not given it
     k=AESGCM.generate_key(256);iv=secrets.token_bytes(12);ct=AESGCM(k).encrypt(iv,data,None);keys={}
@@ -165,7 +165,7 @@ elif cmd=='config':
     k,v=sys.argv[2],sys.argv[3];c=jload(P+'/config.json',{});c[k]=v;json.dump(c,open(P+'/config.json','w'));print('config',k,'set')
 elif cmd=='devices':
     for i in devs['devices']:
-        m=DM.get(i,{});print(i,m.get('name','(unnamed)'),'opt-in: '+(', '.join(m.get('share',[])) or 'nothing shared') if m.get('optin') else 'gets everything')
+        m=DM.get(i,{});print(i,m.get('name','(unnamed)'),('opt-in flights: '+(', '.join(m.get('share',[])) or 'none shared')+(' · all references' if m.get('refs')=='all' else '')) if m.get('optin') else 'gets everything')
 elif cmd in('share','unshare'):
     # share <device name|id> <flight id | ref:<name> | all-refs>  (opt-in devices only)
     who,what=sys.argv[2],sys.argv[3];i=next((k for k,m in DM.items() if k==who or m.get('name','').lower()==who.lower()),who if who in devs['devices'] else None)
@@ -185,6 +185,11 @@ elif cmd=='device-remove':
     who=sys.argv[2];i=next((k for k,m in DM.items() if k==who or m.get('name','').lower()==who.lower()),who)
     if i not in devs['devices']:sys.exit('no such device: '+who)
     devs['devices'].pop(i);DM.pop(i,None);json.dump(devs,open(R+'/devices.json','w'),indent=1);json.dump(DM,open(P+'/devices_meta.json','w'),indent=1);print('device',who,'removed')
+elif cmd=='device-refs':
+    # device-refs <NAME|id> all|shared: an opt-in device gets every Reference document, or only those shared
+    who,mode=sys.argv[2],sys.argv[3];i=next((k for k,m in DM.items() if k==who or m.get('name','').lower()==who.lower()),who)
+    if i not in devs['devices']:sys.exit('no such device: '+who)
+    DM.setdefault(i,{})['refs']='all' if mode=='all' else 'shared';json.dump(DM,open(P+'/devices_meta.json','w'),indent=1);print(DM[i].get('name',i),'references:',DM[i]['refs'])
 elif cmd=='device-name':
     i,name=sys.argv[2],sys.argv[3]
     if i not in devs['devices']:sys.exit('no such device id: '+i)

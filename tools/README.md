@@ -102,5 +102,6 @@ Plain-language "What to do now" (`window.dardDo`): turn back or carry on (with t
 ### Devices: names, opt-in, removal
 - `build_app.py device <code> [NAME] [--optin]`: add a device. `--optin` = it gets the app and its config only; no flight or reference until shared.
 - `build_app.py share|unshare <NAME|id> <flight id | ref:<name> | all-refs>`: give or take away one item for an opt-in device.
+- `build_app.py device-refs <NAME|id> all|shared`: an opt-in device gets every Reference document (all) or only shared ones.
 - `build_app.py device-remove <NAME|id>`: drop a device and re-encrypt everything without it. `device-name <id> <NAME>` names an existing one; `devices` lists them.
 - Names and share lists are kept only in the plaintext folder (`devices_meta.json`), never in the repo. The home screen on an opt-in device shows "No flights shared with this device yet" instead of the set-up box.

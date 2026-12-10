@@ -563,12 +563,13 @@ function routeTxt(pr,t0){const lv=leave(pr,t0==null?T:t0);if(lv&&lv.deg>=20){con
  const n=pr.pts.map(p=>p[2]);if(n.length===1)return 'direct '+n[0];return n.length>4?n[0]+' … '+n[n.length-2]+' → '+n[n.length-1]:n.join(' → ')}
 function done(pr,d){const lv=leave(pr,d.t);return lv&&!lv.back&&lv.deg>=20&&lv.t!=null&&T>lv.t?lv:null}
 function notyet(pr,d){const lv=leave(pr,d.t);return lv&&lv.back&&lv.t!=null&&T<lv.t?lv:null}  // a "return via the route" escape applies only once you are past where it joins the route
-function summ(){const a=active(),pr=a.d.esc&&a.d.esc[a.k];if(!pr||done(pr,a.d)||notyet(pr,a.d))return null;const c=cur(),pth=path(pr,c,T,a.d);if(!pth)return null;
+const ESCW=30; // minutes: an escape shows only from 30 min before its DP
+function summ(){const a=active(),pr=a.d.esc&&a.d.esc[a.k];if(!pr||done(pr,a.d)||notyet(pr,a.d))return null;if(a.k==='b'&&a.d.t-T>ESCW)return null;const c=cur(),pth=path(pr,c,T,a.d);if(!pth)return null;
  const nm=len(pth);return{a,pr,pth,nm,min:nm/TAS*60,mo:moraOf(pr,pth,T)}}
 // ---- map layer ----
 const gesc=document.createElementNS(NS,'g');gdp.parentNode.insertBefore(gesc,gdp);
 function escDraw(){const k=1/(2*view.s),S=summ();let h='';
- DPS.forEach(d=>{if(!d.esc)return;['b','a'].forEach(key=>{const pr=d.esc[key];if(!pr||pr.kind!=='pts'||!pr.pts.length)return;if(S&&S.a.d===d&&S.a.k===key)return;if(d.t<T||key!=='a')return;
+ DPS.forEach(d=>{if(!d.esc)return;['b','a'].forEach(key=>{const pr=d.esc[key];if(!pr||pr.kind!=='pts'||!pr.pts.length)return;if(S&&S.a.d===d&&S.a.k===key)return;if(d.t<T||key!=='a'||d.t-T>ESCW)return;
   h+=`<polyline class="escp" points="${[[d.la,d.lo],...pr.pts].map(p=>P(p[0],p[1]).join(',')).join(' ')}"/>`})});
  if(S){const pts=S.pth.map(p=>P(p[0],p[1]).join(',')).join(' ');h+=(S.pr.kind==='pts'?'':`<polyline class="escb" points="${pts}"/>`)+`<polyline class="escp on" points="${pts}"/>`;
   const lv=leave(S.pr,S.a.d.t);if(lv&&lv.deg>=20&&S.pth.some(p=>p[2]===lv.fix)){const[x,y]=P(lv.la,lv.lo);h+=`<circle cx="${x}" cy="${y}" r="${6*k}" fill="none" stroke="var(--route)" stroke-width="2.5" vector-effect="non-scaling-stroke"/><text class="esct" text-anchor="end" x="${x-9*k}" y="${y-9*k}" font-size="${11*k}">${lv.dir==='left'?'↰ L':'↱ R'} ${lv.deg}° → ${esc(lv.to)} ${String(lv.trk).padStart(3,'0')}°</text>`}
@@ -599,7 +600,7 @@ function escShow(){tab='escape';document.querySelectorAll('.tabs button').forEac
   <pre>${esc((S.a.k==='b'?'BEFORE':'AFTER')+' DP - '+S.pr.txt)}</pre><div class="k">${raigNote(S.pr)}</div><div class="k">${levelOff(S.pr.apt)}</div>
   ${(()=>{const lv=leave(S.pr,S.a.d.t);return lv&&lv.deg>=20?`<div class="k" style="color:var(--route);font-weight:700">${lv.back?'Back along':'Follows'} the filed route to ${esc(lv.fix)}${lv.t!=null?' (EET '+fmt(lv.t)+', '+zt(lv.t)+')':''}, then turn ${lv.dir} ~${lv.deg}° onto ~${String(lv.trk).padStart(3,'0')}° → ${esc(lv.to)}.</div>`:''})()}<div class="big">${Math.round(S.nm)} NM · ~${fmt(S.min)} at ${TAS} kt TAS, no wind</div><div class="k">${S.pr.kind==='pts'?'Via '+esc(S.pth.slice(1).map(x=>x[2]).filter(Boolean).join(' ')):esc(routeTxt(S.pr))}</div>
   <div class="k">${moTxt(S.mo)}</div>${a&&a.note?`<div class="k">${esc(a.note)}</div>`:''}${wxBox(S.pr.apt)}${a?`<button data-c="${esc(S.pr.apt)}">Field view ${esc(S.pr.apt)} ›</button>`:''}</div>`}
- if(!S){const a=active(),pr=a.d.esc&&a.d.esc[a.k],lv=pr&&done(pr,a.d);const ny=pr&&notyet(pr,a.d);if(ny)h+=`<div class="ec"><h4>No escape procedure in force yet</h4><div class="k">The DP ${a.i+1} "before" escape returns along the route from ${esc(ny.fix)} (EET ${fmt(ny.t)}, ${zt(ny.t)}) to ${esc(pr.apt)}. Until you pass ${esc(ny.fix)}, turn back along the route or use Nearest / DIV.</div></div>`;
+ if(!S){const a=active(),pr=a.d.esc&&a.d.esc[a.k],lv=pr&&done(pr,a.d);const ny=pr&&notyet(pr,a.d);if(pr&&!lv&&!ny&&a.k==='b'&&a.d.t-T>ESCW)h+=`<div class="ec"><h4>No escape procedure in force yet</h4><div class="k">DP ${a.i+1} (${esc(a.d.n)}) is in ${fmt(a.d.t-T)}. Its escape appears on the map and in the DP box from 30 min before it (EET ${fmt(a.d.t-ESCW)}, ${zt(a.d.t-ESCW)}). Details below.</div></div>`;if(ny)h+=`<div class="ec"><h4>No escape procedure in force yet</h4><div class="k">The DP ${a.i+1} "before" escape returns along the route from ${esc(ny.fix)} (EET ${fmt(ny.t)}, ${zt(ny.t)}) to ${esc(pr.apt)}. Until you pass ${esc(ny.fix)}, turn back along the route or use Nearest / DIV.</div></div>`;
  if(lv)h+=`<div class="ec"><h4>No escape procedure in force</h4><div class="k">Past ${esc(lv.fix)} (EET ${fmt(lv.t)}, ${zt(lv.t)}), where the DP ${a.i+1} escape leaves the route. From here, use Nearest or DIV for a diversion.</div></div>`}
  DPS.forEach((d,i)=>{if(!d.esc)return;const past=T>d.t;
   h+=`<div class="ec"><h4>DP ${i+1} · ${esc(d.n)} · EET ${fmt(d.t)} (${zt(d.t)}) <span class="k" style="font-weight:400">${past?'passed':'in '+fmt(d.t-T)}</span></h4>`+

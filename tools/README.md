@@ -74,3 +74,8 @@ Specs carry `cfg.frf` (final reserve, t) and `cfg.altf` (alternate fuel, t) from
 - Where the escape follows the filed route before leaving it (e.g. EK15: on route to BKZ, then left onto ~233° to LGAV), the app works out the leave point and turn: the DP box says "on route to BKZ, then L → LGAV", the map rings the turn fix with "↰ L 49° → LGAV 233°", and the tab explains it. The OFP's "turn left/right" gives the side of the escape field, not the heading change at the DP.
 - Once the aircraft passes that leave fix along the filed route (e.g. BKZ on EK15, MAKOL on EK21), the escape is no longer drawn or shown in the DP box; the Escape tab says no procedure is in force and points to Nearest/DIV. Faint lines are drawn only for DPs still ahead.
 - The tab bar scrolls sideways on narrow phones.
+
+## NH DARD charts on the route
+- `cfg.dard` = {file, title, rev, charts:[{p, c, t0, t1}]} (written by the private `scripts/dard_match.py <spec> <ofp.txt> --html dard.html --write`; only when the route meets a Northern Himalayan DARD airway).
+- Map: from 15 min before each chart's segment until its end, the DP box shows "⛰ NH DARD: <chart> · chart p.N ›", which opens the Reference PDF at that page with tabs for the Preamble, Legend and this flight's charts; its back button returns to the map. The Escape tab lists all the flight's charts.
+- `ofp.html` takes `p=<page>` (open at a page) and `back=flight.html?f=…` (back button goes to the map).

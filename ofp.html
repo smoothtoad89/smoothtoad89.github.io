@@ -67,7 +67,7 @@ const dist=o=>{const r=o.d.getBoundingClientRect();return Math.abs(r.top+r.heigh
 let busy=false,again=false;
 async function update(){if(busy){again=true;return}busy=true;do{again=false;let cur=1;const near=[];
  for(const o of pages){const r=o.d.getBoundingClientRect();if(r.bottom>-innerHeight&&r.top<innerHeight*2)near.push(o);if(r.top<innerHeight/2)cur=+o.d.dataset.n}
- $('#pc').textContent='Page '+cur+' of '+doc.numPages+' · build 1490';near.sort((a,b)=>dist(a)-dist(b));for(const o of near)await draw(o)}while(again);busy=false}
+ $('#pc').textContent='Page '+cur+' of '+doc.numPages+' · build 1500';near.sort((a,b)=>dist(a)-dist(b));for(const o of near)await draw(o)}while(again);busy=false}
 let tmo;const later=()=>{clearTimeout(tmo);tmo=setTimeout(update,80)};
 addEventListener('scroll',later,{passive:true});addEventListener('resize',()=>{layout();later()});
 
@@ -79,6 +79,7 @@ const SECT=RF&&STABS.length?STABS:RF?[["Oceanic QRT",/^12\.4\.1 /],["ICAO contin
 const CH=[];
 async function findSections(){const found=new Map();try{
  for(const [lab,re] of SECT)if(re&&re.page&&pages[re.page-1])found.set(lab,{i:re.page-1,y:pages[re.page-1].vp.height});
+ {const P0=+(new URLSearchParams(location.search).get('p')||0);if(P0&&pages[P0-1])setTimeout(()=>jump({i:P0-1,y:pages[P0-1].vp.height}),200)}
  let err=null;for(let i=0;i<pages.length&&found.size<SECT.length;i++){let t;try{t=await pages[i].p.getTextContent()}catch(e){err=err||e;continue}
   const lines=new Map();for(const it of t.items){const y=Math.round(it.transform[5]);lines.set(y,(lines.get(y)||'')+it.str)}
   for(const [y,s] of [...lines.entries()].sort((a,b)=>b[0]-a[0])){const str=s.trim();for(const [lab,re] of SECT){if(re instanceof RegExp&&!found.has(lab)&&re.test(str))found.set(lab,{i,y})}}
@@ -93,6 +94,7 @@ function hilite(){const y=scrollY+$('.hd').offsetHeight+30;let cur=-1,best=-1;CH
  const bs=[...document.querySelectorAll('#chips button')];bs.forEach((b,k)=>b.classList.toggle('on',k===cur));if(bs[cur]){const el=$('#chips'),b=bs[cur];if(b.offsetLeft<el.scrollLeft||b.offsetLeft+b.offsetWidth>el.scrollLeft+el.clientWidth)el.scrollTo({left:b.offsetLeft-12,behavior:'smooth'})}}
 addEventListener('scroll',()=>{clearTimeout(window._hl);window._hl=setTimeout(hilite,120)},{passive:true});
 setTimeout(findSections,300);
+{const bk=new URLSearchParams(location.search).get('back')||'';if(/^flight\.html\?f=f\/[0-9a-f]{16}\.json$/.test(bk)){const a=document.querySelector('.hd .bar a');a.href=bk;a.lastChild.textContent='Map'}}
 layout();update();
 function setZoom(z){const n=+($('#pc').textContent.match(/\d+/)||[1])[0];zoom=Math.max(1,Math.min(3,z));layout();goto(n,false);later()}
 $('#zi').onclick=()=>setZoom(zoom+0.5);$('#zo').onclick=()=>setZoom(zoom-0.5);

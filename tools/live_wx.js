@@ -591,11 +591,26 @@ function escShow(){tab='escape';document.querySelectorAll('.tabs button').forEac
   h+=`<div class="ec"><h4>DP ${i+1} · ${esc(d.n)} · EET ${fmt(d.t)} (${zt(d.t)}) <span class="k" style="font-weight:400">${past?'passed':'in '+fmt(d.t-T)}</span></h4>`+
   ['b','a'].map(k=>{const pr=d.esc[k];if(!pr)return '';const pth=path(pr,{la:d.la,lo:d.lo},d.t,d),nm=pth?Math.round(len(pth)):null;
    return `<div class="k" style="margin-top:4px"><b>${k==='b'?'Before':'After'}</b> → ${esc(pr.apt)}${nm?` · ${nm} NM from the DP`:''}</div><pre>${esc(pr.txt)}</pre>${(()=>{const lv=leave(pr,d.t);return lv&&lv.deg>=20?`<div class="k">= ${lv.back?'back along':'on'} the filed route to ${esc(lv.fix)}${lv.t!=null?' (EET '+fmt(lv.t)+')':''}, then ${lv.dir} ~${lv.deg}° onto ~${String(lv.trk).padStart(3,'0')}° → ${esc(lv.to)}</div>`:''})()}${pr.miss&&pr.miss.length?`<div class="k">Not plotted (no position): ${esc(pr.miss.join(', '))}</div>`:''}`}).join('')+`</div>`});
+ if(window.dardHtml)h+=window.dardHtml();
  h+=`<p class="k">Fix positions from the OFP; airports approximate. Great-circle distances (±5 NM), time at planned cruise TAS with no wind (slower once descended). MORA only where the escape uses filed-route legs.</p>`;
- p.innerHTML=h;p.querySelectorAll('button[data-c]').forEach(b=>b.onclick=()=>choose(b.dataset.c));escSig=S?S.a.i+S.a.k:''}
+ p.innerHTML=h;p.querySelectorAll('button[data-c]').forEach(b=>b.onclick=()=>choose(b.dataset.c));p.querySelectorAll('button[data-dp]').forEach(b=>b.onclick=()=>window.dardOpen(+b.dataset.dp));escSig=S?S.a.i+S.a.k:''}
 function escTick(){if(tab!=='escape')return;const S=summ(),sig=S?S.a.i+S.a.k:'';if(sig!==escSig||!(document.activeElement&&document.activeElement.tagName==='BUTTON'))escShow()}
 (function(){const tb=document.querySelector('.tabs');if(!tb)return;const b=document.createElement('button');b.setAttribute('role','tab');b.dataset.t='escape';b.textContent='Escape';b.setAttribute('aria-selected','false');tb.appendChild(b);b.addEventListener('click',()=>escShow())})();
 svg.addEventListener('pointerup',e=>{if(moved)return;const t=document.elementFromPoint(e.clientX,e.clientY);if(t&&t.classList&&t.classList.contains('dpm'))escShow()});
 var _esA=apply;apply=function(){_esA();escDraw()};var _esU=update;update=function(){_esU();escLine();escDraw();escTick()};
 escDraw();escLine();
+})();
+
+// ================= NH DARD charts on this route (cfg.dard from scripts/dard_match.py) =================
+(function(){const DD=CFG.dard;if(!DD||!DD.file||!DD.charts||!DD.charts.length)return;
+const cs=DD.charts;
+window.dardOpen=function(pg){const tabs=['@3:Preamble','@7:Legend',...cs.map(c=>'@'+c.p+':'+c.c.replace(/,/g,' '))].filter((x,i,a)=>a.findIndex(y=>y.split(':')[0]===x.split(':')[0])===i).join(',');
+ const me=new URLSearchParams(location.search).get('f')||'';location.href='ofp.html?f='+encodeURIComponent(DD.file)+'&t='+encodeURIComponent(DD.title||'NH DARD')+'&s='+encodeURIComponent(tabs)+'&p='+pg+(me?'&back='+encodeURIComponent('flight.html?f='+me):'')};
+window.dardHtml=function(){return `<div class="ec"><h4>⛰ NH DARD charts on this route (Rev ${esc(DD.rev||'')})</h4><div class="k">Escape routes are in the FMS as company STARs (ESCRT1…) for each en-route alternate. A380: turn in HDG near green dot, stay within 10 NM of the airway; never level above the FMS max altitude.</div>`+
+ cs.map(c=>{const now=T>=c.t0-15&&T<=c.t1;return `<div style="margin-top:6px${now?';font-weight:700':''}">${now?'▶ ':''}${esc(c.c)} · EET ${fmt(c.t0)}–${fmt(c.t1)} (${zt(c.t0)}–${zt(c.t1)}) <button data-dp="${c.p}">Chart p.${c.p} ›</button></div>`}).join('')+`</div>`};
+function line(){const b=$('#dpb');if(!b)return;b.querySelectorAll('.dardl').forEach(x=>x.remove());const c=cs.find(c=>T>=c.t0-15&&T<=c.t1);if(!c)return;
+ const e=document.createElement('span');e.className='dardl';e.style.cssText='display:block;margin-top:2px;font-weight:700;color:#7a4b00;pointer-events:auto;cursor:pointer';
+ e.textContent=`⛰ NH DARD${T<c.t0?' in '+fmt(c.t0-T):''}: ${c.c} · chart p.${c.p} ›`;e.onclick=ev=>{ev.stopPropagation();window.dardOpen(c.p)};
+ const ref=b.querySelector('.etpl')||b.querySelector('.omdl');if(ref)b.insertBefore(e,ref);else b.appendChild(e)}
+var _ddU=update;update=function(){_ddU();line()};line();
 })();

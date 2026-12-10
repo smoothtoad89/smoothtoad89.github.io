@@ -58,6 +58,7 @@ Reference PDFs (e.g. the OM-C oceanic / NAT contingency pages) appear under **Re
 Each map gets the OM-C FIR transit rules for the FIRs in its flight plan (`var OMCR`, from the private `omc_fir.json`; path via `FM_OMC`, default /home/claude/work/omc_fir.json) and their outlines (`OMCP`, from `tools/fir_poly.json`, built by `fir_lines.py` from VATSpy, approximate). Both go only inside the encrypted page. In `live_wx.js` (last section):
 - amber outline and "⚠ FIR" tag for rule FIRs; tap opens the Rules tab at that rule;
 - position box: "⚠ Next rule FIR … in …" or "⚠ In …", with min FL and dispatch items;
+- DP banner (top left): one brief amber line per rule FIR you are in ("⚠ In ORBB Baghdad · min FL260 · exit 0:35") or entering within 30 min ("⚠ OSTT Damascus in 0:03 · min FL260"), at most two; tap opens the Rules tab;
 - alert banner 10 min before entry and while inside — live with GPS or CLK, and also when the slider is moved there (marked "[slider EET …]"), using the normal Seen/Notify;
 - DIV and Nearest: notes and tags from `divout` (diversions outside the FIR) and `excl` (fields not available while transiting);
 - Rules tab: every rule in time order with status (passed / in FIR / in h:mm), key points and the full OM-C text.

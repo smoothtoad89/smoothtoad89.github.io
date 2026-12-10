@@ -475,6 +475,13 @@ function omNext(){const r=$('#read');if(!r||!r.children[2])return;let e=r.childr
  const big=OCC.filter(o=>!o.r.info),n=big.find(o=>inside(o)),x=n||big.find(o=>o.t0>T);
  if(!x){e.textContent='';return}e.dataset.r=x.r.id;const l=lim(x.r);
  e.textContent=n?`⚠ In ${x.f} — ${nameOf(x)}${l?' · '+l:''} · rules ›`:`⚠ Next rule FIR ${x.f} ${nameOf(x)} in ${fmt(x.t0-T)} (EET ${fmt(x.t0)}, ${zt(x.t0)})${l?' · '+l:''} ›`}
+// ---- 3b. one brief line in the DP banner: rule FIR you are in, or the next within 30 min ----
+function shortN(r){return r.title.replace(/ FIR.*| —.*| \(.*/,'').split('/').pop().trim()}
+function brief(r){if(r.minFL)return 'min FL'+r.minFL;const k=(r.key&&r.key[0])||'';return k.length>48?k.slice(0,46).replace(/\s+\S*$/,'')+'…':k}
+function omDp(){const b=$('#dpb');if(!b)return;b.querySelectorAll('.omdl').forEach(x=>x.remove());const big=OCC.filter(o=>!o.r.info);
+ const L=[];big.filter(o=>inside(o)).forEach(o=>L.push([o,`⚠ In ${o.f} ${shortN(o.r)} · ${brief(o.r)}${o.t1>T&&o.t1<EMAX?' · exit '+fmt(o.t1-T):''}`]));
+ big.filter(o=>o.t0>T&&o.t0-T<=30&&!inside(o)).slice(0,2).forEach(o=>L.push([o,`⚠ ${o.f} ${shortN(o.r)} in ${fmt(o.t0-T)} · ${brief(o.r)}`]));
+ L.slice(0,2).forEach(([o,t])=>{const e=document.createElement('span');e.className='omdl omcn';e.style.cssText='display:block;font-size:inherit;margin-top:2px;pointer-events:auto';e.textContent=t+' ›';e.onclick=ev=>{ev.stopPropagation();rlShow(o.r.id,true)};b.appendChild(e)})}
 // ---- 4. banner 10 min before each rule FIR and while inside it (live: GPS or clock only) ----
 var _omAI=alItems;alItems=function(){const it=_omAI();const lv=gOn||cOn,seen=alSeen();
  OCC.forEach(o=>{if(o.r.info||T<o.t0-10||!(inside(o)||T<o.t0))return;const k='omc:'+o.r.id+':'+o.t0+(lv?'':':s');if(seen.has(k))return;const l=lim(o.r);
@@ -505,8 +512,8 @@ function rlShow(focus,go){tab='rules';document.querySelectorAll('.tabs button').
  if(focus){const el=p.querySelector(`.rl[data-r="${focus}"]`);if(el){el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1600);if(go){p.scrollTop=el.offsetTop-p.offsetTop-6;if(innerWidth<=900)el.scrollIntoView({behavior:'smooth',block:'start'})}}}}
 function rlTick(){if(tab!=='rules')return;const sig=OCC.map(o=>rlSt(o)[0]).join();if(sig!==rlSig){rlShow();return}document.querySelectorAll('.rl .st').forEach(e=>{e.textContent=rlSt(OCC[+e.dataset.i])[1]})}
 (function(){const tb=document.querySelector('.tabs');if(!tb)return;const b=document.createElement('button');b.setAttribute('role','tab');b.dataset.t='rules';b.textContent='Rules';b.setAttribute('aria-selected','false');tb.appendChild(b);b.addEventListener('click',()=>rlShow())})();
-var _omA=apply;apply=function(){_omA();omDraw()};var _omU=update;update=function(){_omU();omNext();omDraw();omAlert();rlTick()};
-omDraw();omNext();
+var _omA=apply;apply=function(){_omA();omDraw()};var _omU=update;update=function(){_omU();omNext();omDp();omDraw();omAlert();rlTick()};
+omDraw();omNext();omDp();
 })();
 
 // ---- OM-A 8.3.7.1: fuel checks at intervals not exceeding 60 min (reminder when GPS or clock is on) ----

@@ -166,7 +166,7 @@ function zbBtn(id,txt,title,fn){const zb=document.querySelector('.zb');if(!zb)re
 function lsGet(k,d){try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 (function(){const s=document.createElement('style');s.textContent=`
-#ntb.on,#dvb.on,#repb.on{background:#0a84ff;color:#fff;border-color:#0a84ff}
+#ntb.on,#dvb.on,#repb.on,#dardb.on{background:#0a84ff;color:#fff;border-color:#0a84ff}
 :root[data-theme=dark] body{filter:brightness(.82)}
 :root[data-theme=dark] mark{background:#5a1a1a;color:#ffb3b3}
 :root[data-theme=dark] .zb button{background:#0e1c28;color:#cfe3f2}
@@ -629,6 +629,16 @@ function line(){const b=$('#dpb');if(!b)return;b.querySelectorAll('.dardl').forE
  e.textContent=`⛰ NH DARD${T<c.t0?' in '+fmt(c.t0-T):''}: ${c.c} · chart p.${c.p} ›`;e.onclick=ev=>{ev.stopPropagation();window.dardOpen(c.p)};
  const ref=b.querySelector('.etpl')||b.querySelector('.omdl');if(ref)b.insertBefore(e,ref);else b.appendChild(e)}
 var _ddU=update;update=function(){_ddU();line()};line();
+// Chart overlay: each DARD page reprojected to lat/lon (cfg.dard.img, built by scripts/dard_overlay.py), drawn under the route.
+const IM=(DD.img||[]).filter(o=>o&&o.u&&o.b);if(!IM.length)return;
+const gdd=document.createElementNS(NS,'g');gdd.setAttribute('id','gdard');gdd.style.pointerEvents='none';gl.parentNode.insertBefore(gdd,gl.nextSibling);
+let on=lsGet('fm_dard','1')==='1',sig='';
+function curP(){const c=cs.find(c=>T>=c.t0-15&&T<=c.t1);return c?c.p:null}
+function draw(){const k=on?String(curP()):"off";if(k===sig)return;sig=k;gdd.innerHTML='';if(!on)return;const cp=curP();
+ IM.slice().sort((a,b)=>(a.p===cp)-(b.p===cp)).forEach(o=>{const[la0,la1,lo0,lo1]=o.b,[x0,y0]=P(la1,lo0),[x1,y1]=P(la0,lo1);const im=document.createElementNS(NS,'image');
+  im.setAttribute('href',o.u);im.setAttribute('x',x0);im.setAttribute('y',y0);im.setAttribute('width',x1-x0);im.setAttribute('height',y1-y0);im.setAttribute('preserveAspectRatio','none');im.setAttribute('opacity',o.p===cp?'.92':'.7');gdd.appendChild(im)})}
+const b=zbBtn('dardb','DARD','NH DARD charts on the map',()=>{on=!on;try{localStorage.setItem('fm_dard',on?'1':'0')}catch(e){}b&&b.classList.toggle('on',on);sig='';draw()});if(b)b.classList.toggle('on',on);
+var _ddU2=update;update=function(){_ddU2();draw()};draw();
 })();
 
 // ================= A380 wind limits in the Field view (FCOM LIM, 1 Dec 2026) =================

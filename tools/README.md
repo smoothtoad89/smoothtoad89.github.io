@@ -88,3 +88,10 @@ Specs carry `cfg.frf` (final reserve, t) and `cfg.altf` (alternate fuel, t) from
 ## A380 FCOM Limitations
 - Reference `fcomlim` (page tabs: wind, speeds, weights, autoland, CAT II/III, O2, TAWS…). `escape.py` writes `cfg.fcom` (file id) for the links.
 - Field view: an "A380 wind limits" box under each field's weather with the live (or briefed) wind, amber edge at 30 kt or more, and an "FCOM ›" button to the wind-limits page.
+
+### NH DARD chart overlay (cfg.dard.img)
+`python3 /home/claude/scripts/dard_overlay.py <spec.json>` (after `dard_match.py --write`) renders each matched DARD page,
+reprojects its map frame from the chart's Lambert grid to plain lat/lon (calibration per page in the private store,
+`dard/grid.json`) and stores WebP images in `cfg.dard.img`. They travel only inside the encrypted map page.
+The map draws them under the route (the chart for the current EET on top, stronger), with a **DARD** toggle in the
+button column (remembered per device, key `fm_dard`). Pages without calibration are skipped.

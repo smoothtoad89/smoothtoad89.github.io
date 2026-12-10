@@ -614,7 +614,7 @@ function escTick(){if(tab!=='escape')return;const S=summ(),sig=S?S.a.i+S.a.k:'';
 (function(){const tb=document.querySelector('.tabs');if(!tb)return;const b=document.createElement('button');b.setAttribute('role','tab');b.dataset.t='escape';b.textContent='Escape';b.setAttribute('aria-selected','false');tb.appendChild(b);b.addEventListener('click',()=>escShow())})();
 svg.addEventListener('pointerup',e=>{if(moved)return;const t=document.elementFromPoint(e.clientX,e.clientY);if(t&&t.classList&&t.classList.contains('dpm'))escShow()});
 var _esA=apply;apply=function(){_esA();escDraw()};var _esU=update;update=function(){_esU();escLine();escDraw();escTick()};
-escDraw();escLine();
+escDraw();escLine();window.escShow=escShow;
 })();
 
 // ================= NH DARD charts on this route (cfg.dard from scripts/dard_match.py) =================
@@ -622,23 +622,65 @@ escDraw();escLine();
 const cs=DD.charts;
 window.dardOpen=function(pg){const tabs=['@3:Preamble','@7:Legend',...cs.map(c=>'@'+c.p+':'+c.c.replace(/,/g,' '))].filter((x,i,a)=>a.findIndex(y=>y.split(':')[0]===x.split(':')[0])===i).join(',');
  const me=new URLSearchParams(location.search).get('f')||'';location.href='ofp.html?f='+encodeURIComponent(DD.file)+'&t='+encodeURIComponent(DD.title||'NH DARD')+'&s='+encodeURIComponent(tabs)+'&p='+pg+(me?'&back='+encodeURIComponent('flight.html?f='+me):'')};
-window.dardHtml=function(){return `<div class="ec"><h4>⛰ NH DARD charts on this route (Rev ${esc(DD.rev||'')})</h4><div class="k">Escape routes are in the FMS as company STARs (ESCRT1…) for each en-route alternate. A380: turn in HDG near green dot, stay within 10 NM of the airway; never level above the FMS max altitude.</div>`+
- cs.map(c=>{const now=T>=c.t0-15&&T<=c.t1;return `<div style="margin-top:6px${now?';font-weight:700':''}">${now?'▶ ':''}${esc(c.c)} · EET ${fmt(c.t0)}–${fmt(c.t1)} (${zt(c.t0)}–${zt(c.t1)}) <button data-dp="${c.p}">Chart p.${c.p} ›</button></div>`}).join('')+`</div>`};
+window.dardHtml=function(){const V=DD.v,N=V&&window.dardNow?window.dardNow():null;let h=`<div class="ec"><h4>⛰ NH DARD on this route (Rev ${esc(DD.rev||'')})</h4><div class="k">Escape routes are in the FMS as company STARs (ESCRT…) for each en-route alternate. A380: turn in HDG near green dot, stay within 10 NM of the airway; never level above the FMS max altitude.</div>`;
+ if(V&&V.pos)V.pos.forEach(p=>{h+=`<div style="margin-top:8px;font-weight:700;color:#d0021b">△ ${esc(p.n)} · EET ${fmt(p.t)} (${zt(p.t)}) · ${esc(p.c)} <button data-dp="${p.p}">Chart p.${p.p} ›</button></div>`;
+  p.g.slice().sort((a,b)=>a.side-b.side).forEach(g=>{const now=N&&N.g===g;h+=`<div style="margin:4px 0 0 8px${now?';border-left:4px solid #1b8a3a;padding-left:6px':''}"><div class="k"${now?' style="font-weight:700;color:#1b8a3a"':''}>${now?'▶ IN FORCE · ':''}${g.side<0?'Before '+esc(p.n)+' (back towards '+esc(g.tw)+')':'After '+esc(p.n)+' (on towards '+esc(g.tw)+')'}</div>`+
+   g.r.map(r=>`<div style="margin-top:2px"><b>${esc(r.to)} ${esc(r.n)}</b>${g.d&&g.d[r.to]?' · '+g.d[r.to]+' NM':''}: ${r.fx.map(f=>esc(f[0])+' '+esc(f[1])+(f[2]==null?'*':'')).join(' → ')} → ${esc(r.to)}</div>`).join('')+`</div>`})});
+ if(V&&V.notes)Object.keys(V.notes).forEach(pg=>V.notes[pg].forEach(n=>{h+=`<div class="k" style="margin-top:6px">p.${pg}: ${esc(n)}</div>`}));
+ if(V)h+=`<div class="k" style="margin-top:6px">Fix positions: OFP fixes exact; others measured from the chart (±5 NM). * no position known: listed in text only, the map line goes straight on to the airport. Awareness only: fly the FMS ESCRT.</div>`;
+ h+=cs.map(c=>{const now=T>=c.t0-15&&T<=c.t1;return `<div style="margin-top:6px${now?';font-weight:700':''}">${now?'▶ ':''}${esc(c.c)} · EET ${fmt(c.t0)}–${fmt(c.t1)} (${zt(c.t0)}–${zt(c.t1)}) <button data-dp="${c.p}">Chart p.${c.p} ›</button></div>`}).join('');
+ return h+`</div>`};
 function line(){const b=$('#dpb');if(!b)return;b.querySelectorAll('.dardl').forEach(x=>x.remove());const c=cs.find(c=>T>=c.t0-15&&T<=c.t1);if(!c)return;
+ const N=DD.v&&window.dardNow?window.dardNow():null;
  const e=document.createElement('span');e.className='dardl';e.style.cssText='display:block;margin-top:2px;font-weight:700;color:#7a4b00;pointer-events:auto;cursor:pointer';
- e.textContent=`⛰ NH DARD${T<c.t0?' in '+fmt(c.t0-T):''}: ${c.c} · chart p.${c.p} ›`;e.onclick=ev=>{ev.stopPropagation();window.dardOpen(c.p)};
+ if(N){const r0=N.g.r[0],f=r0&&r0.fx[0];e.textContent=`⛰ DARD ${N.after?'after':'before'} ${N.p.n}${N.after?'':' (in '+fmt(Math.max(0,N.p.t-T))+')'}: `+N.g.r.map(r=>`${r.to} ${r.n}${N.g.d&&N.g.d[r.to]?' '+N.g.d[r.to]+' NM':''}`).join(' / ')+(f?` · first ${f[0]} ${f[1]}`:'')+` ›`;e.onclick=ev=>{ev.stopPropagation();if(window.escShow)window.escShow();else window.dardOpen(N.p.p)}}
+ else{e.textContent=`⛰ NH DARD${T<c.t0?' in '+fmt(c.t0-T):''}: ${c.c} · chart p.${c.p} ›`;e.onclick=ev=>{ev.stopPropagation();window.dardOpen(c.p)};}
  const ref=b.querySelector('.etpl')||b.querySelector('.omdl');if(ref)b.insertBefore(e,ref);else b.appendChild(e)}
 var _ddU=update;update=function(){_ddU();line()};line();
-// Chart overlay: each DARD page reprojected to lat/lon (cfg.dard.img, built by scripts/dard_overlay.py), drawn under the route.
-const IM=(DD.img||[]).filter(o=>o&&o.u&&o.b);if(!IM.length)return;
-const gdd=document.createElementNS(NS,'g');gdd.setAttribute('id','gdard');gdd.style.pointerEvents='none';gl.parentNode.insertBefore(gdd,gl.nextSibling);
+// Escape routes drawn from the chart data (cfg.dard.v, built by scripts/dard_routes.py): decision positions,
+// FMS ESCRT routes with fix levels, on-airway levels, no-fly zones. The group in force follows the slider/GPS time.
+const V=DD.v;if(!V||!V.pos||!V.pos.length)return;
+const gdv=document.createElementNS(NS,'g');gdv.setAttribute('id','gdard');gdv.style.pointerEvents='none';gr.parentNode.insertBefore(gdv,gr);const gdva=document.createElementNS(NS,'g');gdva.style.pointerEvents='none';gr.parentNode.insertBefore(gdva,gr.nextSibling);
+(function(){const st=document.createElement('style');st.textContent=`.dvr{fill:none;stroke:#1b8a3a;vector-effect:non-scaling-stroke;stroke-width:1.3;opacity:.35;stroke-dasharray:4 4}
+.dvr.on{stroke-width:3.2;opacity:.95;stroke-dasharray:none}.dvr.lead{stroke-dasharray:6 5}.dvl{fill:none;vector-effect:non-scaling-stroke;stroke-width:7;opacity:.28;stroke-linecap:round}
+.dvt{font-weight:700;font-family:ui-monospace,Menlo,monospace;paint-order:stroke;stroke:var(--sea);stroke-width:3px;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.dvnfz{fill:#d0021b;fill-opacity:.14;stroke:#d0021b;stroke-width:1.6;vector-effect:non-scaling-stroke}
+#dardb.on{background:#1b8a3a;color:#fff;border-color:#1b8a3a}`;document.head.appendChild(st)})();
+const t0=Math.min(...cs.map(c=>c.t0))-15,t1=Math.max(...cs.map(c=>c.t1))+5,COL={r:'#d0021b',o:'#e67e00',g:'#1b8a3a'};
 let on=lsGet('fm_dard','1')==='1',sig='';
-function curP(){const c=cs.find(c=>T>=c.t0-15&&T<=c.t1);return c?c.p:null}
-function draw(){const k=on?String(curP()):"off";if(k===sig)return;sig=k;gdd.innerHTML='';if(!on)return;const cp=curP();
- IM.slice().sort((a,b)=>(a.p===cp)-(b.p===cp)).forEach(o=>{const[la0,la1,lo0,lo1]=o.b,[x0,y0]=P(la1,lo0),[x1,y1]=P(la0,lo1);const im=document.createElementNS(NS,'image');
-  im.setAttribute('href',o.u);im.setAttribute('x',x0);im.setAttribute('y',y0);im.setAttribute('width',x1-x0);im.setAttribute('height',y1-y0);im.setAttribute('preserveAspectRatio','none');im.setAttribute('opacity',o.p===cp?'.92':'.7');gdd.appendChild(im)})}
-const b=zbBtn('dardb','DARD','NH DARD charts on the map',()=>{on=!on;try{localStorage.setItem('fm_dard',on?'1':'0')}catch(e){}b&&b.classList.toggle('on',on);sig='';draw()});if(b)b.classList.toggle('on',on);
-var _ddU2=update;update=function(){_ddU2();draw()};draw();
+// group in force: the nearer of (last position passed → its 'ahead' group) and (next position → its 'behind' group)
+window.dardNow=function(){if(T<t0||T>t1)return null;let last=null,next=null;V.pos.forEach(p=>{if(p.t<=T)last=p;else if(!next)next=p});
+ const ga=last&&last.g.find(g=>g.side>0),gb=next&&next.g.find(g=>g.side<0);
+ if(ga&&gb)return(T-last.t)<=(next.t-T)?{p:last,g:ga,after:true}:{p:next,g:gb,after:false};
+ return ga?{p:last,g:ga,after:true}:gb?{p:next,g:gb,after:false}:null};
+function rpts(r){return r.fx.filter(f=>f[2]!=null)}
+function draw(){const N=window.dardNow(),key=on?(N?N.p.n+N.after:'-')+'|'+Math.round(view.s*4)+'|'+(N?Math.round(T/2):0):'off';if(key===sig)return;sig=key;if(!on){gdv.innerHTML='';gdva.innerHTML='';return}
+ const k=1/(2*view.s);let h='',ha='';const wl=new Set(CFG.wpl||[]);
+ V.nfz.forEach(z=>{const pts=z.pts.map(q=>P(q[0],q[1]));h+=`<polygon class="dvnfz" points="${pts.map(p=>p.join(',')).join(' ')}"/>`;const cx=pts.reduce((a,p)=>a+p[0],0)/pts.length,cy=pts.reduce((a,p)=>a+p[1],0)/pts.length;h+=`<text class="dvt" text-anchor="middle" x="${cx}" y="${cy}" font-size="${10*k}" fill="#d0021b">NO-FLY</text>`});
+ V.lv.forEach(l=>{const[a,b]=[P(l[0],l[1]),P(l[2],l[3])];h+=`<line class="dvl" x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${COL[l[5]]||'#888'}"/>`;
+  if(view.s>=1.2)h+=`<text class="dvt" text-anchor="middle" x="${(a[0]+b[0])/2}" y="${(a[1]+b[1])/2-7*k}" font-size="${10*k}" fill="${COL[l[5]]||'#555'}">${esc(l[4])}</text>`});
+ const act=N?N.g:null;
+ V.pos.forEach(p=>p.g.forEach(g=>{if(g===act)return;g.r.forEach(r=>{const q=rpts(r).map(f=>P(f[2],f[3]));if(r.ala!=null)q.push(P(r.ala,r.alo));if(q.length>1)h+=`<polyline class="dvr" points="${q.map(x=>x.join(',')).join(' ')}"/>`})}));
+ V.pos.forEach(p=>{const[x,y]=P(p.la,p.lo),s=7*k;h+=`<polygon points="${x},${y-s} ${x+s},${y+s*.75} ${x-s},${y+s*.75}" fill="none" stroke="#d0021b" stroke-width="2.4" vector-effect="non-scaling-stroke"/>`;
+  if(!wl.has(p.n))h+=`<text class="dvt" x="${x+9*k}" y="${y+12*k}" font-size="${10*k}" fill="#d0021b">${esc(p.n)}</text>`});
+ if(act){const c=cur(),here=[c.la,c.lo];const seen=new Set();
+  act.r.forEach(r=>{const f=rpts(r);if(!f.length)return;const a0=P(here[0],here[1]),q=f.map(x=>P(x[2],x[3]));
+   ha+=`<polyline class="dvr on lead" points="${a0.join(',')} ${q[0].join(',')}"/><polyline class="dvr on" points="${q.map(x=>x.join(',')).join(' ')}"/>`;
+   if(r.ala!=null){const al=P(r.ala,r.alo);const unk=r.fx.some(x=>x[2]==null);ha+=`<polyline class="dvr on${unk?' lead':''}" points="${q[q.length-1].join(',')} ${al.join(',')}"/>`;
+    const d=act.d&&act.d[r.to];ha+=`<text class="dvt" x="${al[0]+8*k}" y="${al[1]-8*k}" font-size="${12*k}" fill="#1b8a3a">${esc(r.to)} ${esc(r.n)}${d?' · '+d+' NM':''}</text>`}
+   f.forEach((x,j)=>{if(seen.has(x[0]))return;seen.add(x[0]);const[px,py]=P(x[2],x[3]);ha+=`<circle cx="${px}" cy="${py}" r="${3*k}" fill="#1b8a3a"/>`;
+    if(view.s>=0.9)ha+=wl.has(x[0])?`<text class="dvt" x="${px+6*k}" y="${py+14*k}" font-size="${10*k}" fill="#1b8a3a">${esc(x[1])}</text>`:`<text class="dvt" x="${px+6*k}" y="${py+(j%2?14:-5)*k}" font-size="${10*k}" fill="#1b8a3a">${esc(x[0])} ${esc(x[1])}</text>`})})}
+ gdv.innerHTML=h;gdva.innerHTML=ha}
+const b=zbBtn('dardb','DARD','NH DARD escape routes on the map',()=>{on=!on;try{localStorage.setItem('fm_dard',on?'1':'0')}catch(e){}b&&b.classList.toggle('on',on);sig='';draw()});if(b)b.classList.toggle('on',on);
+var _ddA=apply;apply=function(){_ddA();sig='';draw()};var _ddU2=update;update=function(){_ddU2();draw()};draw();
+// own DARD tab when the flight has no Escape tab (no OFP decision points)
+if(!window.escShow){let tsig='';
+ function show(){tab='dard';document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t==='dard'));const dv=$('#dvb');if(dv)dv.classList.remove('on');
+  const p=$('#pane');if(!p)return;const N=window.dardNow();tsig=N?N.p.n+N.after:'';p.innerHTML=`<h3>NH DARD escape routes</h3><p class="k" style="margin-top:0">From the NH DARD charts. The green line on the map is the group in force at the ${gOn&&G?'GPS':'slider'} position.</p>`+window.dardHtml();
+  p.querySelectorAll('button[data-dp]').forEach(b=>b.onclick=()=>window.dardOpen(+b.dataset.dp))}
+ window.escShow=show;
+ const tb=document.querySelector('.tabs');if(tb){const bt=document.createElement('button');bt.setAttribute('role','tab');bt.dataset.t='dard';bt.textContent='DARD';bt.setAttribute('aria-selected','false');tb.appendChild(bt);bt.addEventListener('click',show)}
+ var _ddU3=update;update=function(){_ddU3();if(tab==='dard'){const N=window.dardNow(),k=N?N.p.n+N.after:'';if(k!==tsig)show()}}}
 })();
 
 // ================= A380 wind limits in the Field view (FCOM LIM, 1 Dec 2026) =================

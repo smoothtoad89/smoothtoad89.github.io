@@ -89,9 +89,11 @@ Specs carry `cfg.frf` (final reserve, t) and `cfg.altf` (alternate fuel, t) from
 - Reference `fcomlim` (page tabs: wind, speeds, weights, autoland, CAT II/III, O2, TAWS…). `escape.py` writes `cfg.fcom` (file id) for the links.
 - Field view: an "A380 wind limits" box under each field's weather with the live (or briefed) wind, amber edge at 30 kt or more, and an "FCOM ›" button to the wind-limits page.
 
-### NH DARD chart overlay (cfg.dard.img)
-`python3 /home/claude/scripts/dard_overlay.py <spec.json>` (after `dard_match.py --write`) renders each matched DARD page,
-reprojects its map frame from the chart's Lambert grid to plain lat/lon (calibration per page in the private store,
-`dard/grid.json`) and stores WebP images in `cfg.dard.img`. They travel only inside the encrypted map page.
-The map draws them under the route (the chart for the current EET on top, stronger), with a **DARD** toggle in the
-button column (remembered per device, key `fm_dard`). Pages without calibration are skipped.
+### NH DARD escape routes on the map (cfg.dard.v)
+`python3 /home/claude/scripts/dard_routes.py <spec.json>` (after `dard_match.py --write`) reads the chart data kept in the
+private store (`dard/routes.json`: decision positions, FMS ESCRT routes with fix levels, alternate distances, on-airway
+levels, no-fly zones, notes; `dard/fixes.json`: fix positions, OFP or measured from the chart) and writes `cfg.dard.v`.
+The map draws on-airway levels, decision positions (red triangles), no-fly zones, every escape route faintly, and the
+group in force in bold green from the aircraft, with fix levels and alternate distances. The DP box names the group in
+force; the Escape tab (or a DARD tab when the flight has no OFP DPs) lists every route. **DARD** toggle in the button column
+(`fm_dard`). Group in force: the nearer of the last position passed (its "after" group) and the next one (its "before" group).

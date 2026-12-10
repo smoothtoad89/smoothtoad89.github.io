@@ -141,6 +141,8 @@ def main(spec_p, ofp_p):
     try:  # Reference link to RAIG H1/H2 (encrypted ref; file id only)
         r = json.load(open('/home/claude/flightmaps_plain/refs.json')).get('raigh')
         if r: cfg['raig'] = {'file': r['file'], 'title': r['title'], 'tabs': r.get('tabs', '')}
+        r = json.load(open('/home/claude/flightmaps_plain/refs.json')).get('fcomlim')
+        if r: cfg['fcom'] = {'file': r['file'], 'title': r['title'], 'tabs': r.get('tabs', '')}
     except Exception: pass
     json.dump(S, open(spec_p, 'w'), ensure_ascii=False)
 

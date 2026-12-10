@@ -84,3 +84,7 @@ Specs carry `cfg.frf` (final reserve, t) and `cfg.altf` (alternate fuel, t) from
 - Reference `raigh` (H2 first, then H1, so the heading tabs find the right pages).
 - `tools/escape.py` also reads "### DRIFTDOWN DIVERSION ###" blocks into `cfg.ddps` (engine-failure DPs, a separate sequence from the depressurisation DPs), the drift-down TOW validity into `cfg.ddv` = [valid t, ETOW t], and the Reference link into `cfg.raig`.
 - Escape tab: under the escape in force, the RAIG meaning of that kind of instruction (fuel for the return/continue "as long as fuel permits"; nominated field when fuel won't reach origin/destination; keep the planned track while assessing) and the level-off rule (highest of MGA, MTCA, 10,000 ft). Cards for drift-down DPs (when present) and RAIG key points (TOW validity, O2 dispatch minima, NH note) with a button to the reference.
+
+## A380 FCOM Limitations
+- Reference `fcomlim` (page tabs: wind, speeds, weights, autoland, CAT II/III, O2, TAWS…). `escape.py` writes `cfg.fcom` (file id) for the links.
+- Field view: an "A380 wind limits" box under each field's weather with the live (or briefed) wind, amber edge at 30 kt or more, and an "FCOM ›" button to the wind-limits page.

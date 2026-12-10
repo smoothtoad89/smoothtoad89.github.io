@@ -521,6 +521,7 @@ omDraw();omNext();omDp();
  const L=flGet(),last=L.length?Math.max(...L.map(e=>e.t)):0;if(T-last<60)return it;const k='fuel:'+Math.floor((T-last)/60)+':'+last;
  if(alSeen().has(k))return it;it.push({k,t:`No fuel check logged for ${fmt(T-last)} — OM-A 8.3.7.1 asks for one at least every 60 min. Log FOB in the Fuel tab.`});return it}})();
 
+if(!window.refOpen)window.refOpen=function(file,title,tabs,pg){const me=new URLSearchParams(location.search).get('f')||'';location.href='ofp.html?f='+encodeURIComponent(file)+'&t='+encodeURIComponent(title)+(tabs?'&s='+encodeURIComponent(tabs):'')+(pg?'&p='+pg:'')+(me?'&back='+encodeURIComponent('flight.html?f='+me):'')};
 // ================= Escape procedures (OFP depressurisation diversions, cfg.dps[].esc from tools/escape.py) =================
 (function(){if(!DPS.some(d=>d.esc))return;
 const s=document.createElement('style');s.textContent=`
@@ -603,7 +604,7 @@ function escShow(){tab='escape';document.querySelectorAll('.tabs button').forEac
   DD.map((d,i)=>`<div style="margin-top:6px"><b>DD ${i+1} · ${esc(d.n)}${d.t!=null?' · EET '+fmt(d.t)+' ('+zt(d.t)+')':''}</b>`+['b','a'].map(k=>{const pr=d.esc&&d.esc[k];if(!pr)return '';const on=act[0]===i&&act[1]===k;return `<div class="k"${on?' style="font-weight:700;color:var(--route)"':''}>${on?'▶ applies now · ':''}${k==='b'?'Before':'After'} → ${esc(pr.apt)}</div><pre>${esc(pr.txt)}</pre>`}).join('')+`</div>`).join('')+`</div>`}
  {const v=CFG.ddv,R=CFG.raig;h+=`<div class="ec"><h4>RAIG App H1/H2 key points</h4>${v?`<div class="k">Drift-down and depressurisation strategies valid to TOW <b>${v[0].toFixed(1)} t</b> (ETOW ${v[1].toFixed(1)} t, margin ${(v[0]-v[1]).toFixed(1)} t). Actual TOW above that: request a new OFP.</div>`:''}
   <div class="k">Oxygen at dispatch: flight crew bottle ≥ 600 / 800 / 1000 / 1200 psi for 2 / 3 / 4 / 5 crew. Cabin ≥ 1300 psi with First (552 POB) or 1350 psi without (654 POB), less 1.5 psi per person below that, minimum 400 psi.</div>
-  <div class="k">Northern Himalayan routes: no OFP DPs; use the NH DARD charts.</div>${R&&R.file?`<button data-raig="1">RAIG H1/H2 ›</button>`:''}</div>`}
+  <div class="k">Northern Himalayan routes: no OFP DPs; use the NH DARD charts. Cabin O2 there: 1650 psi (First) / 1750 psi (no First). Routes LIDO could not compute: company NOTAM.</div>${R&&R.file?`<button data-raig="1">RAIG H1/H2 ›</button>`:''}</div>`}
  if(window.dardHtml)h+=window.dardHtml();
  h+=`<p class="k">Fix positions from the OFP; airports approximate. Great-circle distances (±5 NM), time at planned cruise TAS with no wind (slower once descended). MORA only where the escape uses filed-route legs.</p>`;
  p.innerHTML=h;p.querySelectorAll('button[data-c]').forEach(b=>b.onclick=()=>choose(b.dataset.c));p.querySelectorAll('button[data-dp]').forEach(b=>b.onclick=()=>window.dardOpen(+b.dataset.dp));p.querySelectorAll('button[data-raig]').forEach(b=>b.onclick=()=>window.refOpen(CFG.raig.file,CFG.raig.title,CFG.raig.tabs,0));escSig=S?S.a.i+S.a.k:''}
@@ -627,3 +628,13 @@ function line(){const b=$('#dpb');if(!b)return;b.querySelectorAll('.dardl').forE
  const ref=b.querySelector('.etpl')||b.querySelector('.omdl');if(ref)b.insertBefore(e,ref);else b.appendChild(e)}
 var _ddU=update;update=function(){_ddU();line()};line();
 })();
+
+// ================= A380 wind limits in the Field view (FCOM LIM, 1 Dec 2026) =================
+(function(){const F=CFG.fcom;
+function fcw(){try{const c=sel;if(tab!=='field'||!c)return;const p=$('#pane');if(!p||p.querySelector('.fcw'))return;
+ const m=LW&&LW.metar&&LW.metar[c];const raw=(m&&m.raw)||(A[c]&&A[c].pm)||'';const w=/\b(\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?(KT|MPS)\b/.exec(raw);if(!w)return;
+ const k=w[4]==='MPS'?1.944:1,ws=Math.round(+w[2]*k),wg=w[3]?Math.round(+w[3]*k):0,mx=Math.max(ws,wg);
+ const d=document.createElement('div');d.className='fcw k';d.style.cssText='margin:8px 0;padding:6px 8px;border-radius:6px;border:1px solid var(--line)'+(mx>=30?';border-left:4px solid #b9770e':'');
+ d.innerHTML=`<b>A380 wind limits</b> (FCOM) · ${m?'live':'briefed'} wind ${w[1]}/${ws}${wg?'G'+wg:''} kt${mx>=30?' — <b>check the crosswind on the runway in use</b>':''}<br>Crosswind (gust incl.): landing 40 kt, take-off 35 kt (20 kt with a 15 kt tailwind); autoland: crosswind 30, headwind 38, tailwind 15 kt (10 kt above 8,000 ft). Contaminated: RWYCC 4 27 kt, 3–2 20 kt, 1 15 kt.${F&&F.file?' <button class="fcb" style="min-height:32px;margin-left:4px">FCOM ›</button>':''}`;
+ p.appendChild(d);const b=d.querySelector('.fcb');if(b)b.onclick=()=>window.refOpen(F.file,F.title,F.tabs,2)}catch(e){}}
+var _fcA=apply;apply=function(){_fcA();fcw()};var _fcU=update;update=function(){_fcU();fcw()};})();

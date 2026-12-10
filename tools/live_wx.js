@@ -476,10 +476,10 @@ function omNext(){const r=$('#read');if(!r||!r.children[2])return;let e=r.childr
  if(!x){e.textContent='';return}e.dataset.r=x.r.id;const l=lim(x.r);
  e.textContent=n?`⚠ In ${x.f} — ${nameOf(x)}${l?' · '+l:''} · rules ›`:`⚠ Next rule FIR ${x.f} ${nameOf(x)} in ${fmt(x.t0-T)} (EET ${fmt(x.t0)}, ${zt(x.t0)})${l?' · '+l:''} ›`}
 // ---- 4. banner 10 min before each rule FIR and while inside it (live: GPS or clock only) ----
-var _omAI=alItems;alItems=function(){const it=_omAI();if(!(gOn||cOn))return it;const seen=alSeen();
- OCC.forEach(o=>{if(o.r.info||T<o.t0-10||!(inside(o)||T<o.t0))return;const k='omc:'+o.r.id+':'+o.t0;if(seen.has(k))return;const l=lim(o.r);
-  it.push({k,t:`${o.f} ${nameOf(o)} ${T<o.t0?'in '+fmt(o.t0-T)+' (EET '+fmt(o.t0)+', '+zt(o.t0)+')':'— you are in it'}: ${l?l+'. ':''}${o.r.key.slice(0,2).join(' ')} (OM-C ${o.r.section}; Rules tab for more)`})});return it};
-var omSig='';function omAlert(){if(!(gOn||cOn))return;const sig=OCC.filter(o=>!o.r.info&&T>=o.t0-10&&(inside(o)||T<o.t0)).map(o=>o.r.id+o.t0).join();if(sig!==omSig){omSig=sig;alShow()}}
+var _omAI=alItems;alItems=function(){const it=_omAI();const lv=gOn||cOn,seen=alSeen();
+ OCC.forEach(o=>{if(o.r.info||T<o.t0-10||!(inside(o)||T<o.t0))return;const k='omc:'+o.r.id+':'+o.t0+(lv?'':':s');if(seen.has(k))return;const l=lim(o.r);
+  it.push({k,t:`${lv?'':'[slider EET '+fmt(T)+'] '}${o.f} ${nameOf(o)} ${T<o.t0?'in '+fmt(o.t0-T)+' (EET '+fmt(o.t0)+', '+zt(o.t0)+')':'— you are in it'}: ${l?l+'. ':''}${o.r.key.slice(0,2).join(' ')} (OM-C ${o.r.section}; Rules tab for more)`})});return it};
+var omSig='';function omAlert(){const sig=OCC.filter(o=>!o.r.info&&T>=o.t0-10&&(inside(o)||T<o.t0)).map(o=>o.r.id+o.t0).join();if(sig!==omSig){omSig=sig;alShow()}}
 // ---- 7. DIV and Nearest lists follow the diversion rules of the FIR you are in ----
 function omDiv(sel){const c=cur(),here=OCC.filter(o=>(o.r.divout||o.r.excl)&&inside(o));if(!here.length)return;const p=$('#pane');
  let note='';here.forEach(o=>{if(o.r.divout)note+=`<div>⚠ <b>${esc(o.f)}</b>: ${esc(o.r.divout)} (OM-C ${o.r.section}).</div>`;if(o.r.excl)Object.entries(o.r.excl).forEach(([a,w])=>note+=`<div>⚠ <b>${esc(a)}</b> ${esc(w)}.</div>`)});

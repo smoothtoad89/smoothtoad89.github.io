@@ -79,3 +79,8 @@ Specs carry `cfg.frf` (final reserve, t) and `cfg.altf` (alternate fuel, t) from
 - `cfg.dard` = {file, title, rev, charts:[{p, c, t0, t1}]} (written by the private `scripts/dard_match.py <spec> <ofp.txt> --html dard.html --write`; only when the route meets a Northern Himalayan DARD airway).
 - Map: from 15 min before each chart's segment until its end, the DP box shows "⛰ NH DARD: <chart> · chart p.N ›", which opens the Reference PDF at that page with tabs for the Preamble, Legend and this flight's charts; its back button returns to the map. The Escape tab lists all the flight's charts.
 - `ofp.html` takes `p=<page>` (open at a page) and `back=flight.html?f=…` (back button goes to the map).
+
+## RAIG Appendix H1/H2 (drift-down and depressurisation strategies)
+- Reference `raigh` (H2 first, then H1, so the heading tabs find the right pages).
+- `tools/escape.py` also reads "### DRIFTDOWN DIVERSION ###" blocks into `cfg.ddps` (engine-failure DPs, a separate sequence from the depressurisation DPs), the drift-down TOW validity into `cfg.ddv` = [valid t, ETOW t], and the Reference link into `cfg.raig`.
+- Escape tab: under the escape in force, the RAIG meaning of that kind of instruction (fuel for the return/continue "as long as fuel permits"; nominated field when fuel won't reach origin/destination; keep the planned track while assessing) and the level-off rule (highest of MGA, MTCA, 10,000 ft). Cards for drift-down DPs (when present) and RAIG key points (TOW validity, O2 dispatch minima, NH note) with a button to the reference.

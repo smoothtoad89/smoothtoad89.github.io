@@ -3,7 +3,7 @@
 
     python3 tools/escape.py <spec.json> <ofp.txt>
 
-Reads every "*** DEPRESSURISATION DIVERSION ***" block in the OFP text, matches it to
+Reads every "*** DEPRESSURISATION DIVERSION ***" block (and "### DRIFTDOWN DIVERSION ###" blocks into cfg.ddps; the drift-down TOW validity into cfg.ddv = [valid t, ETOW t]) in the OFP text, matches it to
 spec cfg.dps by position, and adds to each DP:
   esc: {"b": proc, "a": proc}   (before / after the DP)
   proc = {"txt": OFP wording, "kind": "back"|"fwd"|"pts", "apt": ICAO,
@@ -36,10 +36,12 @@ def ll(s):  # N3829.9 E03516.0
     return (-la if m[1] == 'S' else la, -lo if m[4] == 'W' else lo)
 
 
-def blocks(txt):
+def blocks(txt, dd=False):
     L = txt.splitlines(); out = []
     for i, l in enumerate(L):
-        if 'DEPRESSURISATION DIVERSION' not in l and 'DEPRESSURIZATION DIVERSION' not in l:
+        if dd and 'DRIFTDOWN DIVERSION' not in l:
+            continue
+        if not dd and 'DEPRESSURISATION DIVERSION' not in l and 'DEPRESSURIZATION DIVERSION' not in l:
             continue
         m = re.match(r'\s*DP\s+([NS]\d{4}\.\d\s+[EW]\d{5}\.\d)\s*-\s*(.*)', L[i + 1])
         if not m:
@@ -71,7 +73,7 @@ def back_along(prof, dp_t, nm):  # point on the route nm before the DP (for "TUK
 
 def parse(txt, dp_t, wp, apts, ref=None):
     t = txt.upper()
-    m = re.search(r'TO ORIGIN\s+([A-Z]{4})', t)
+    m = re.search(r'TO (?:ORIGIN|DEPARTURE)\s+([A-Z]{4})', t)
     if 'TURN BACK ALONG' in t and m:
         return {'txt': txt, 'kind': 'back', 'apt': m[1], 'pts': [], 'miss': []}
     m = re.search(r'TO DESTINATION\s+([A-Z]{4})', t)
@@ -112,7 +114,7 @@ def main(spec_p, ofp_p):
     B = blocks(open(ofp_p, errors='replace').read())
     dps = cfg.get('dps') or []
     if not dps:
-        print('spec has no cfg.dps'); return
+        print('spec has no cfg.dps')
     for d in dps:
         b = min(B, key=lambda x: gc(d['la'], d['lo'], *x['pos'])) if B else None
         if not b or gc(d['la'], d['lo'], *b['pos']) > 15:
@@ -122,6 +124,24 @@ def main(spec_p, ofp_p):
         d['esc'] = {k: parse(b[k], d['t'], wp, apts, ref) for k in ('b', 'a') if k in b}
         for k, v in d['esc'].items():
             print(d['n'], k, v['kind'], v['apt'], [p[2] for p in v['pts']], ('MISSING ' + ','.join(v['miss'])) if v['miss'] else '')
+    # drift-down (engine failure) DPs: a separate sequence, RAIG H1.2.2.4
+    txt = open(ofp_p, errors='replace').read(); prof = D.get('prof', [])
+    dd = []
+    for b in blocks(txt, dd=True):
+        p = min(prof, key=lambda x: gc(x['la'], x['lo'], *b['pos'])) if prof else None
+        d = {'la': b['pos'][0], 'lo': b['pos'][1], 'n': b['name'].replace(' PLUS ', ' + '), 't': p['t'] if p else None, 'k': 'dd'}
+        m = re.match(r'(\w+) PLUS (\d+) NM', b['name'])
+        ref = (m[1], back_along(prof, d['t'], int(m[2]))) if m and d['t'] is not None else None
+        d['esc'] = {k: parse(b[k], d['t'] or 0, wp, apts, ref) for k in ('b', 'a') if k in b}
+        dd.append(d); print('DRIFTDOWN', d['n'], {k: (v['kind'], v['apt'], v['miss']) for k, v in d['esc'].items()})
+    if dd: cfg['ddps'] = dd
+    else: cfg.pop('ddps', None)
+    mv = re.search(r'VALID FOR TAKEOFF WEIGHT UP TO\s+(\d+)\s*KG', txt); me = re.search(r'^ETOW\s+(\d+)', txt, re.M)
+    if mv and me: cfg['ddv'] = [int(mv.group(1)) / 1000, int(me.group(1)) / 1000]
+    try:  # Reference link to RAIG H1/H2 (encrypted ref; file id only)
+        r = json.load(open('/home/claude/flightmaps_plain/refs.json')).get('raigh')
+        if r: cfg['raig'] = {'file': r['file'], 'title': r['title'], 'tabs': r.get('tabs', '')}
+    except Exception: pass
     json.dump(S, open(spec_p, 'w'), ensure_ascii=False)
 
 

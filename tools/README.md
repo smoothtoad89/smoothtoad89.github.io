@@ -66,3 +66,8 @@ Rules with `info` get no outline or banner. After a new `omc_fir.json`, run `bui
 
 ## OM-A fuel policy in the Fuel tab
 Specs carry `cfg.frf` (final reserve, t) and `cfg.altf` (alternate fuel, t) from the OFP FRSV/ALTN lines. The Fuel tab compares the projected landing fuel with alternate + final reserve (OM-A 8.3.7.2.1) and final reserve (MINIMUM FUEL / MAYDAY FUEL, 8.3.7.4–5). With GPS or CLK on, an alert reminds you when no fuel check has been logged for 60 min (8.3.7.1).
+
+## Escape procedures (OFP depressurisation diversions)
+- Per flight, after `cfg.dps` is in the spec and before `make_map.py`: `python3 tools/escape.py <spec.json> <ofp.txt>`. It reads each "*** DEPRESSURISATION DIVERSION ***" block and adds `esc` (before/after: OFP wording, kind back/fwd/pts, escape airport, fix positions from the OFP waypoints, `miss` for fixes with no position) to each DP. Check the printout for MISSING fixes.
+- Map (live_wx.js): the escape that applies at the current position is drawn bold dashed magenta (back/forward along the route gets a wide band), the others faint; "ESC <ICAO>" label. The DP box shows one line: "⛑ Escape now: … · NM ~time · after DP: …" (the Before/After text moves to the tab). Tapping it, or a DP diamond, opens the **Escape** tab: the OFP wording, distance and time from the position (planned TAS, no wind, joining the procedure at the leg nearest the aircraft), highest OFP MORA on filed-route legs (legs off the route flagged "check the chart"), the escape field's briefed and live weather, and every DP's before/after.
+- The tab bar scrolls sideways on narrow phones.

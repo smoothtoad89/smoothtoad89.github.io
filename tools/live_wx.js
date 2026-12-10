@@ -282,7 +282,7 @@ function dpDraw(){const k=1/(2*view.s),s=6*k;gdp.innerHTML=DPS.map((d,i)=>{const
 function dpBar(){let b=$('#dpb');if(!DPS.length){if(b)b.remove();return}
  if(!b){$('#mapw').insertAdjacentHTML('beforeend','<div id="dpb"></div>');b=$('#dpb')}
  const i=DPS.findIndex(d=>d.t>=T-0.5);if(i<0){b.style.display='none';return}b.style.display='';const d=DPS[i],m=Math.round(d.t-T);
- b.innerHTML=`<b>DP ${i+1}${DPS.length>1?'/'+DPS.length:''} ${m<=0?'now':'in '+fmt(m)}</b> · ${esc(d.n)} · EET ${fmt(d.t)} (${zt(d.t)})${d.b?`<br>Before: ${esc(d.b)}<br>After: ${esc(d.a)}`:''}`}
+ b.innerHTML=`<b>DP ${i+1}${DPS.length>1?'/'+DPS.length:''} ${m<=0?'now':'in '+fmt(m)}</b> · ${esc(d.n)} · EET ${fmt(d.t)} (${zt(d.t)})${d.b&&!d.esc?`<br>Before: ${esc(d.b)}<br>After: ${esc(d.a)}`:''}`}
 
 // ---- 2. MORA strip (from the OFP navlog) ----
 const MW=D.wp.filter(w=>w.m!=null);
@@ -520,3 +520,75 @@ omDraw();omNext();omDp();
 (function(){var _fAI=alItems;alItems=function(){const it=_fAI();if(!(gOn||cOn)||T<60||T>EMAX-20)return it;
  const L=flGet(),last=L.length?Math.max(...L.map(e=>e.t)):0;if(T-last<60)return it;const k='fuel:'+Math.floor((T-last)/60)+':'+last;
  if(alSeen().has(k))return it;it.push({k,t:`No fuel check logged for ${fmt(T-last)} — OM-A 8.3.7.1 asks for one at least every 60 min. Log FOB in the Fuel tab.`});return it}})();
+
+// ================= Escape procedures (OFP depressurisation diversions, cfg.dps[].esc from tools/escape.py) =================
+(function(){if(!DPS.some(d=>d.esc))return;
+const s=document.createElement('style');s.textContent=`
+.escp{fill:none;stroke:var(--route);vector-effect:non-scaling-stroke;stroke-width:1.6;stroke-dasharray:5 4;opacity:.35;pointer-events:none}
+.escp.on{stroke-width:3.4;opacity:.95;stroke-dasharray:9 5}.escb{fill:none;stroke:var(--route);vector-effect:non-scaling-stroke;stroke-width:9;opacity:.18;stroke-linecap:round;pointer-events:none}
+.esct{font-weight:700;font-family:ui-monospace,Menlo,monospace;fill:var(--route);paint-order:stroke;stroke:var(--sea);stroke-width:3px;vector-effect:non-scaling-stroke;stroke-linejoin:round;pointer-events:none}
+.escl{display:block;margin-top:2px;font-weight:700;color:var(--route);pointer-events:auto;cursor:pointer}
+.ec{border:1px solid var(--line);border-left:4px solid var(--route);border-radius:8px;padding:8px 10px;margin:0 0 8px;font-size:13.5px}.ec.on{background:color-mix(in srgb,var(--route) 7%,var(--card));border-color:var(--route)}
+.ec h4{margin:0 0 3px;font-size:14.5px}.ec pre{white-space:pre-wrap;font:12.5px/1.4 ui-monospace,Menlo,monospace;margin:4px 0;padding:5px 7px;background:var(--bg);border-radius:5px}
+.ec .big{font-size:15px;font-weight:700;margin:4px 0}.ec .wx{font:12px/1.35 ui-monospace,Menlo,monospace;margin:3px 0;white-space:pre-wrap}.tabs{overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}.tabs button{flex:1 0 auto;padding:0 8px;white-space:nowrap}@media (max-width:440px){.tabs button{font-size:13.5px;padding:0 6px}}
+.ec button{min-height:36px;padding:0 12px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--blue);font-weight:700;margin-top:4px}`;document.head.appendChild(s);
+const RW=D.wp.filter(w=>w.la!=null);
+function rIdx(n,t){let b=-1,bd=1e9;RW.forEach((w,i)=>{if(w.n===n&&Math.abs(w.t-t)<bd){bd=Math.abs(w.t-t);b=i}});return b}
+const ESCAPT=c=>A[c]||null;
+// active procedure: before the next DP use its "before"; after the last DP its "after"
+function active(){const i=DPS.findIndex(d=>d.t>=T);if(i>=0)return{d:DPS[i],i,k:'b'};const d=DPS[DPS.length-1];return{d,i:DPS.length-1,k:'a'}}
+function len(pts){let s=0;for(let i=1;i<pts.length;i++)s+=gc(pts[i-1][0],pts[i-1][1],pts[i][0],pts[i][1]);return s}
+// path from a position: back = along the route to the origin, fwd = along the route to destination, pts = join the listed fixes where it is shortest
+function path(pr,c,t0,dp){if(!pr)return null;
+ if(pr.kind==='back'){const S=D.prof.filter(p=>p.t<=t0).reverse();return [[c.la,c.lo,''],...S.map(p=>[p.la,p.lo,'']).slice(1),[D.prof[0].la,D.prof[0].lo,pr.apt]]}
+ if(pr.kind==='fwd'){const S=D.prof.filter(p=>p.t>=t0);return [[c.la,c.lo,''],...S.map(p=>[p.la,p.lo,'']),[D.prof[D.prof.length-1].la,D.prof[D.prof.length-1].lo,pr.apt]]}
+ // progress along the procedure: find the leg (DP→fix1→fix2…) nearest the position and fly on to that leg's end fix
+ const P_=pr.pts.map(p=>[p[0],p[1],p[2],p[3]]);if(!P_.length)return null;const L_=[[dp.la,dp.lo,'DP'],...P_];let bj=0,bd=1e9;
+ for(let j=1;j<L_.length;j++){const a=L_[j-1],b=L_[j];for(let f=0;f<=1.0001;f+=0.1){const d=gc(c.la,c.lo,a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f);if(d<bd-0.01){bd=d;bj=j-1+(f>0.999?1:0)}}}
+ return [[c.la,c.lo,''],...P_.slice(Math.min(bj,P_.length-1))]}
+function moraOf(pr,pth,t0){if(!pr)return{max:null,unk:[]};let mx=null,at='',unk=[];
+ if(pr.kind!=='pts'){const W=pr.kind==='back'?RW.filter(w=>w.t<=t0+1):RW.filter(w=>w.t>=t0-1);W.forEach(w=>{if(w.m!=null&&(mx==null||w.m>mx)){mx=w.m;at=w.n}});return{max:mx,at,unk}}
+ const T0=active().d.t;for(let j=2;j<pth.length;j++){const a=pth[j-1][2],b=pth[j][2],ia=rIdx(a,T0),ib=rIdx(b,T0);
+  if(ia>=0&&ib>=0&&Math.abs(ia-ib)===1){const m=RW[Math.max(ia,ib)].m;if(m!=null&&(mx==null||m>mx)){mx=m;at=a+'–'+b}}else unk.push(a+'–'+b)}return{max:mx,at,unk}}
+function routeTxt(pr){if(pr.kind==='back')return 'back along route → '+pr.apt;if(pr.kind==='fwd')return 'continue on route → '+pr.apt;
+ const n=pr.pts.map(p=>p[2]);if(n.length===1)return 'direct '+n[0];return n.length>4?n[0]+' … '+n[n.length-2]+' → '+n[n.length-1]:n.join(' → ')}
+function summ(){const a=active(),pr=a.d.esc&&a.d.esc[a.k];if(!pr)return null;const c=cur(),pth=path(pr,c,T,a.d);if(!pth)return null;
+ const nm=len(pth);return{a,pr,pth,nm,min:nm/TAS*60,mo:moraOf(pr,pth,T)}}
+// ---- map layer ----
+const gesc=document.createElementNS(NS,'g');gdp.parentNode.insertBefore(gesc,gdp);
+function escDraw(){const k=1/(2*view.s),S=summ();let h='';
+ DPS.forEach(d=>{if(!d.esc)return;['b','a'].forEach(key=>{const pr=d.esc[key];if(!pr||pr.kind!=='pts'||!pr.pts.length)return;if(S&&S.a.d===d&&S.a.k===key)return;
+  h+=`<polyline class="escp" points="${[[d.la,d.lo],...pr.pts].map(p=>P(p[0],p[1]).join(',')).join(' ')}"/>`})});
+ if(S){const pts=S.pth.map(p=>P(p[0],p[1]).join(',')).join(' ');h+=(S.pr.kind==='pts'?'':`<polyline class="escb" points="${pts}"/>`)+`<polyline class="escp on" points="${pts}"/>`;
+  const known=new Set((CFG.wpl||[]));S.pth.slice(1).forEach((p,j,arr)=>{if(!p[2]||(known.has(p[2])&&j<arr.length-1))return;const last=j===arr.length-1;if(!last&&view.s<1.5)return;const[x,y]=P(p[0],p[1]);
+   h+=`<text class="esct" x="${x+6*k}" y="${y-6*k}" font-size="${(last?12:10)*k}">${last?'ESC ':''}${esc(p[2])}</text>`})}
+ gesc.innerHTML=h}
+// ---- one line in the DP box ----
+function escLine(){const b=$('#dpb');if(!b)return;b.querySelectorAll('.escl').forEach(x=>x.remove());const S=summ();if(!S)return;
+ const e=document.createElement('span');e.className='escl';const nx=S.a.k==='b'&&S.a.d.esc.a?S.a.d.esc.a:null;e.textContent=`⛑ Escape now: ${routeTxt(S.pr)} · ${Math.round(S.nm)} NM ~${fmt(S.min)}${nx?` · after DP: ${routeTxt(nx)}`:''} ›`;
+ e.onclick=ev=>{ev.stopPropagation();escShow()};const ref=b.querySelector('.etpl')||b.querySelector('.omdl');if(ref)b.insertBefore(e,ref);else b.appendChild(e)}
+// ---- Escape tab ----
+function wxBox(c){const a=ESCAPT(c);let h='';const lm=LW&&LW.metar[c],lt=LW&&LW.taf[c];
+ if(lm||lt)h+=`<div class="k">Live${lm?' METAR '+esc(lwIss(lm.raw).slice(2))+'Z':''}</div>${lm?`<div class="wx">${esc(lm.raw)}</div>`:''}${lt?`<div class="wx">${esc(lt.raw)}</div>`:''}`;
+ if(a&&(a.pm||a.pt))h+=`<div class="k">Briefed (package)</div>${a.pm?`<div class="wx">${esc(a.pm)}</div>`:''}${a.pt?`<div class="wx">${esc(a.pt)}</div>`:''}`;
+ return h||'<div class="k">No weather held for this field.</div>'}
+function moTxt(mo){return (mo.max!=null?`Highest OFP MORA on route legs: <b>${(mo.max*100).toLocaleString()} ft</b>${mo.at?' ('+esc(mo.at)+')':''}`:'No OFP MORA for these legs')+(mo.unk.length?` · not in the OFP (check the chart): ${esc(mo.unk.join(', '))}`:'')}
+let escSig='';
+function escShow(){tab='escape';document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t==='escape'));const dv=$('#dvb');if(dv)dv.classList.remove('on');
+ const p=$('#pane'),S=summ();let h=`<h3>Escape procedures</h3><p class="k" style="margin-top:0">OFP depressurisation diversions. The line on the map shows the one that applies at the ${gOn&&G?'GPS':'slider'} position. RAIG H2 and the OFP govern.</p>`;
+ if(S){const a=ESCAPT(S.pr.apt);h+=`<div class="ec on"><h4>⛑ Now: ${S.a.k==='b'?'before':'after'} DP ${S.a.i+1} (${esc(S.a.d.n)}) → ${esc(S.pr.apt)}${a?' '+esc(a.n):''}</h4>
+  <pre>${esc((S.a.k==='b'?'BEFORE':'AFTER')+' DP - '+S.pr.txt)}</pre>
+  <div class="big">${Math.round(S.nm)} NM · ~${fmt(S.min)} at ${TAS} kt TAS, no wind</div><div class="k">${S.pr.kind==='pts'?'Via '+esc(S.pth.slice(1).map(x=>x[2]).filter(Boolean).join(' ')):esc(routeTxt(S.pr))}</div>
+  <div class="k">${moTxt(S.mo)}</div>${a&&a.note?`<div class="k">${esc(a.note)}</div>`:''}${wxBox(S.pr.apt)}${a?`<button data-c="${esc(S.pr.apt)}">Field view ${esc(S.pr.apt)} ›</button>`:''}</div>`}
+ DPS.forEach((d,i)=>{if(!d.esc)return;const past=T>d.t;
+  h+=`<div class="ec"><h4>DP ${i+1} · ${esc(d.n)} · EET ${fmt(d.t)} (${zt(d.t)}) <span class="k" style="font-weight:400">${past?'passed':'in '+fmt(d.t-T)}</span></h4>`+
+  ['b','a'].map(k=>{const pr=d.esc[k];if(!pr)return '';const pth=path(pr,{la:d.la,lo:d.lo},d.t,d),nm=pth?Math.round(len(pth)):null;
+   return `<div class="k" style="margin-top:4px"><b>${k==='b'?'Before':'After'}</b> → ${esc(pr.apt)}${nm?` · ${nm} NM from the DP`:''}</div><pre>${esc(pr.txt)}</pre>${pr.miss&&pr.miss.length?`<div class="k">Not plotted (no position): ${esc(pr.miss.join(', '))}</div>`:''}`}).join('')+`</div>`});
+ h+=`<p class="k">Fix positions from the OFP; airports approximate. Great-circle distances (±5 NM), time at planned cruise TAS with no wind (slower once descended). MORA only where the escape uses filed-route legs.</p>`;
+ p.innerHTML=h;p.querySelectorAll('button[data-c]').forEach(b=>b.onclick=()=>choose(b.dataset.c));escSig=S?S.a.i+S.a.k:''}
+function escTick(){if(tab!=='escape')return;const S=summ(),sig=S?S.a.i+S.a.k:'';if(sig!==escSig||!(document.activeElement&&document.activeElement.tagName==='BUTTON'))escShow()}
+(function(){const tb=document.querySelector('.tabs');if(!tb)return;const b=document.createElement('button');b.setAttribute('role','tab');b.dataset.t='escape';b.textContent='Escape';b.setAttribute('aria-selected','false');tb.appendChild(b);b.addEventListener('click',()=>escShow())})();
+svg.addEventListener('pointerup',e=>{if(moved)return;const t=document.elementFromPoint(e.clientX,e.clientY);if(t&&t.classList&&t.classList.contains('dpm'))escShow()});
+var _esA=apply;apply=function(){_esA();escDraw()};var _esU=update;update=function(){_esU();escLine();escDraw();escTick()};
+escDraw();escLine();
+})();

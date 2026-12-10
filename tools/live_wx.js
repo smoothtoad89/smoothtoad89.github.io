@@ -558,7 +558,8 @@ function leave(pr,t0){if(!pr||pr.kind!=='pts'||pr.pts.length<2)return null;const
 function routeTxt(pr,t0){const lv=leave(pr,t0==null?T:t0);if(lv&&lv.deg>=20){const rest=pr.pts.slice(lv.j+1).map(p=>p[2]);return `${lv.back?'back along':'on'} route to ${lv.fix}, then ${lv.dir==='left'?'L':'R'} → ${rest.length>2?rest[0]+' … '+rest[rest.length-1]:rest.join(' → ')}`}if(pr.kind==='back')return 'back along route → '+pr.apt;if(pr.kind==='fwd')return 'continue on route → '+pr.apt;
  const n=pr.pts.map(p=>p[2]);if(n.length===1)return 'direct '+n[0];return n.length>4?n[0]+' … '+n[n.length-2]+' → '+n[n.length-1]:n.join(' → ')}
 function done(pr,d){const lv=leave(pr,d.t);return lv&&!lv.back&&lv.deg>=20&&lv.t!=null&&T>lv.t?lv:null}
-function summ(){const a=active(),pr=a.d.esc&&a.d.esc[a.k];if(!pr||done(pr,a.d))return null;const c=cur(),pth=path(pr,c,T,a.d);if(!pth)return null;
+function notyet(pr,d){const lv=leave(pr,d.t);return lv&&lv.back&&lv.t!=null&&T<lv.t?lv:null}  // a "return via the route" escape applies only once you are past where it joins the route
+function summ(){const a=active(),pr=a.d.esc&&a.d.esc[a.k];if(!pr||done(pr,a.d)||notyet(pr,a.d))return null;const c=cur(),pth=path(pr,c,T,a.d);if(!pth)return null;
  const nm=len(pth);return{a,pr,pth,nm,min:nm/TAS*60,mo:moraOf(pr,pth,T)}}
 // ---- map layer ----
 const gesc=document.createElementNS(NS,'g');gdp.parentNode.insertBefore(gesc,gdp);
@@ -594,7 +595,8 @@ function escShow(){tab='escape';document.querySelectorAll('.tabs button').forEac
   <pre>${esc((S.a.k==='b'?'BEFORE':'AFTER')+' DP - '+S.pr.txt)}</pre><div class="k">${raigNote(S.pr)}</div><div class="k">${levelOff(S.pr.apt)}</div>
   ${(()=>{const lv=leave(S.pr,S.a.d.t);return lv&&lv.deg>=20?`<div class="k" style="color:var(--route);font-weight:700">${lv.back?'Back along':'Follows'} the filed route to ${esc(lv.fix)}${lv.t!=null?' (EET '+fmt(lv.t)+', '+zt(lv.t)+')':''}, then turn ${lv.dir} ~${lv.deg}° onto ~${String(lv.trk).padStart(3,'0')}° → ${esc(lv.to)}.</div>`:''})()}<div class="big">${Math.round(S.nm)} NM · ~${fmt(S.min)} at ${TAS} kt TAS, no wind</div><div class="k">${S.pr.kind==='pts'?'Via '+esc(S.pth.slice(1).map(x=>x[2]).filter(Boolean).join(' ')):esc(routeTxt(S.pr))}</div>
   <div class="k">${moTxt(S.mo)}</div>${a&&a.note?`<div class="k">${esc(a.note)}</div>`:''}${wxBox(S.pr.apt)}${a?`<button data-c="${esc(S.pr.apt)}">Field view ${esc(S.pr.apt)} ›</button>`:''}</div>`}
- if(!S){const a=active(),pr=a.d.esc&&a.d.esc[a.k],lv=pr&&done(pr,a.d);if(lv)h+=`<div class="ec"><h4>No escape procedure in force</h4><div class="k">Past ${esc(lv.fix)} (EET ${fmt(lv.t)}, ${zt(lv.t)}), where the DP ${a.i+1} escape leaves the route. From here, use Nearest or DIV for a diversion.</div></div>`}
+ if(!S){const a=active(),pr=a.d.esc&&a.d.esc[a.k],lv=pr&&done(pr,a.d);const ny=pr&&notyet(pr,a.d);if(ny)h+=`<div class="ec"><h4>No escape procedure in force yet</h4><div class="k">The DP ${a.i+1} "before" escape returns along the route from ${esc(ny.fix)} (EET ${fmt(ny.t)}, ${zt(ny.t)}) to ${esc(pr.apt)}. Until you pass ${esc(ny.fix)}, turn back along the route or use Nearest / DIV.</div></div>`;
+ if(lv)h+=`<div class="ec"><h4>No escape procedure in force</h4><div class="k">Past ${esc(lv.fix)} (EET ${fmt(lv.t)}, ${zt(lv.t)}), where the DP ${a.i+1} escape leaves the route. From here, use Nearest or DIV for a diversion.</div></div>`}
  DPS.forEach((d,i)=>{if(!d.esc)return;const past=T>d.t;
   h+=`<div class="ec"><h4>DP ${i+1} · ${esc(d.n)} · EET ${fmt(d.t)} (${zt(d.t)}) <span class="k" style="font-weight:400">${past?'passed':'in '+fmt(d.t-T)}</span></h4>`+
   ['b','a'].map(k=>{const pr=d.esc[k];if(!pr)return '';const pth=path(pr,{la:d.la,lo:d.lo},d.t,d),nm=pth?Math.round(len(pth)):null;

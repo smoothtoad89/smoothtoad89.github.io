@@ -726,3 +726,12 @@ function galtTxt(){if(!gOn||!G||G.alt==null||isNaN(G.alt))return'';const ft=Math
 function galtShow(){const t=galtTxt(),r=$('#read'),bx=r&&(r.children[3]||r.children[2]);if(r)r.querySelectorAll('.galt').forEach(x=>{if(x.parentNode!==bx)x.remove()});if(bx){let e=bx.querySelector('.galt');if(!t){if(e)e.remove()}else{if(!e){bx.insertAdjacentHTML('beforeend','<span class="galt" style="display:block;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><span style="display:block;font-size:12px;color:var(--mute)">GPS altitude</span><span class="ga1" style="display:block;font-size:20px;font-weight:700"></span><span class="ga2" style="display:block;font-size:12px;color:var(--mute)"></span></span>');e=bx.querySelector('.galt')}const ft=Math.round(G.alt*3.28084/10)*10;e.querySelector('.ga1').textContent='~'+ft.toLocaleString()+' ft';e.querySelector('.ga2').textContent=(GALTA!=null?'±'+Math.round(GALTA*3.28084).toLocaleString()+' ft · ':'')+'geometric (GPS), not a flight level'}}
  const b=$('#gpsbar');if(b&&t&&/GPS position in use/.test(b.innerHTML)){let s=b.querySelector('.galt2');if(!s){const br=b.querySelector('br');const h='<span class="galt2"></span>';br?br.insertAdjacentHTML('beforebegin',h):b.insertAdjacentHTML('beforeend',h);s=b.querySelector('.galt2')}s.textContent=' · '+t}}
 var _galU=update;update=function(){_galU();galtShow()};
+// ---- Latest METAR in the Nearest usable and Nearest D/A1/A2 boxes (live if fetched, else the briefing copy) ----
+function rdMetar(a){if(!a)return'';const lm=LW&&LW.metar&&LW.metar[a.c];let raw='',src='';
+ if(lm&&lm.raw){raw=lm.raw;src='live'}else if(a.lm){raw=a.lm;src='briefing (live at build)'}else if(a.pm){raw=a.pm;src='package'}
+ if(!raw)return'<span class="rdm" style="display:block;margin-top:6px;font-size:12px">No METAR for this field</span>';
+ raw=String(raw).replace(/^(METAR|SPECI)\s+/,'');
+ return `<span class="rdm" style="display:block;margin-top:6px;padding-top:6px;border-top:1px solid var(--line);font-size:12px">${lwStamp('METAR',raw,90)}${src!=='live'?' · '+src:''}</span><span class="rdm mono" style="display:block;color:var(--ink,inherit);font-size:12px;line-height:1.35;overflow-wrap:anywhere">${lwHl(raw)}</span>`}
+function rdMetarShow(){const r=$('#read');if(!r||!NR||!NR.length)return;const n=NR[0],dd=NR.find(o=>DA.has(o.a.k));
+ [[0,n],[1,dd]].forEach(([i,o])=>{const bx=r.children[i];if(!bx||!o)return;bx.querySelectorAll('.rdm').forEach(e=>e.remove());bx.insertAdjacentHTML('beforeend',rdMetar(o.a))})}
+var _rdU=update;update=function(){_rdU();rdMetarShow()};

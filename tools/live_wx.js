@@ -735,3 +735,27 @@ function rdMetar(a){if(!a)return'';const lm=LW&&LW.metar&&LW.metar[a.c];let raw=
 function rdMetarShow(){const r=$('#read');if(!r||!NR||!NR.length)return;const n=NR[0],dd=NR.find(o=>DA.has(o.a.k));
  [[0,n],[1,dd]].forEach(([i,o])=>{const bx=r.children[i];if(!bx||!o)return;bx.querySelectorAll('.rdm').forEach(e=>e.remove());bx.insertAdjacentHTML('beforeend',rdMetar(o.a))})}
 var _rdU=update;update=function(){_rdU();rdMetarShow()};
+// ---- Own aircraft in the traffic (matched by registration in the header) and "sync to my ADS-B position" ----
+const OWNREG=(((document.querySelector('header .sub')||{}).textContent||'').match(/\bA6-[A-Z]{3}\b/)||[])[0]||'';
+function ownAc(){if(!OWNREG||!TF.on)return null;return TF.ac.find(a=>String(a.r||'').toUpperCase()===OWNREG)||null}
+function ownAge(o){return Math.round((Date.now()-TF.t)/1000+(o.seen_pos||0))}
+var _ownTD=tfDraw;tfDraw=function(){_ownTD();const o=ownAc();ownLine(o);if(!o)return;const g=gtf.querySelector(`.tfc[data-hex="${CSS.escape(o.hex)}"]`);if(!g)return;
+ const k=1/(2*view.s),pa=g.querySelector('path'),tx=g.querySelector('text');if(pa){pa.setAttribute('fill','#ff2d92');pa.setAttribute('stroke','#000');pa.setAttribute('stroke-width',1.2*k)}
+ if(tx){tx.textContent='YOU ('+OWNREG+')';tx.setAttribute('fill','#c2006b');tx.setAttribute('font-weight','700')}
+ g.insertAdjacentHTML('afterbegin',`<circle r="${11*k}" fill="none" stroke="#ff2d92" stroke-width="${1.5*k}" stroke-dasharray="${3*k} ${2*k}"/>`);gtf.appendChild(g)};
+function ownLine(o){const c=$('#tfctl');if(!c)return;let e=c.querySelector('#ownln');
+ if(!e){c.insertAdjacentHTML('beforeend','<div id="ownln" style="margin-top:6px"><span id="owntxt"></span> <button id="ownsync" style="min-height:36px;margin-left:6px" hidden>⇄ Sync to my ADS-B position</button><span id="ownmsg" style="display:block;color:var(--mute)"></span></div>');e=c.querySelector('#ownln');e.querySelector('#ownsync').addEventListener('click',ownSync)}
+ const t=e.querySelector('#owntxt'),bt=e.querySelector('#ownsync');
+ if(!OWNREG){t.innerHTML='';bt.hidden=true;return}
+ if(!o){t.innerHTML=`<span style="color:var(--mute)">Your aircraft (${esc(OWNREG)}) is not in the traffic feed right now (no ground receiver in range, or not airborne).</span>`;bt.hidden=true;return}
+ const al=alongTrack(o.lat,o.lon),f=typeof o.alt_baro==='number'?'FL'+String(Math.round(o.alt_baro/100)).padStart(3,'0'):'';
+ t.innerHTML=`<b style="color:#c2006b">■ You (${esc(OWNREG)})</b> in the feed: ${f?f+' · ':''}where the plan has you at EET ${fmt(al.t)} · ${Math.round(al.d)} NM from the planned track · ${ownAge(o)} s old`;bt.hidden=!!gOn}
+function ownSync(){const o=ownAc(),m=$('#ownmsg');if(!o){if(m)m.textContent='Your aircraft is not in the feed right now.';return}
+ const al=alongTrack(o.lat,o.lon),age=ownAge(o);
+ if(age>120){m.textContent=`Not synced: your ADS-B position is ${age} s old. Try again when it updates.`;return}
+ if(al.d>100){m.textContent=`Not synced: you are ${Math.round(al.d)} NM from the planned track, so the plan time would be wrong.`;return}
+ if(al.t<3){m.textContent='Not synced: you are still at the start of the route. Sync once established in the climb.';return}
+ const n=new Date(Date.now()-age*1000),now=n.getUTCHours()*60+n.getUTCMinutes()+n.getUTCSeconds()/60;const ato=Math.round(((now-al.t)%1440+1440)%1440);
+ lsSet(PLK,ato);cTO=ato;if(typeof plBar==='function')plBar();
+ if(!cOn){$('#clkb').click()}else{const i=$('#cto');if(i)i.value=hhmm(cTO);clkTick()}
+ const mm=$('#ownmsg');if(mm)mm.innerHTML=`<b>Synced:</b> takeoff set to ${hhmm(ato)}Z, so the clock position now follows your real position (EET ${fmt(al.t)}). Edit it in the clock bar if needed.`}

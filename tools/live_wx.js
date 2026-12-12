@@ -759,3 +759,25 @@ function ownSync(){const o=ownAc(),m=$('#ownmsg');if(!o){if(m)m.textContent='You
  lsSet(PLK,ato);cTO=ato;if(typeof plBar==='function')plBar();
  if(!cOn){$('#clkb').click()}else{const i=$('#cto');if(i)i.value=hhmm(cTO);clkTick()}
  const mm=$('#ownmsg');if(mm)mm.innerHTML=`<b>Synced:</b> takeoff set to ${hhmm(ato)}Z, so the clock position now follows your real position (EET ${fmt(al.t)}). Edit it in the clock bar if needed.`}
+// ---- OM-C 12.2.2 aerodrome categories: the "nearest" box uses adequate fields (D/A1/A2/CA, note 1); EA = aircraft dire emergency only ----
+const CATN={D:'Destination',A1:'Fully capable alternate',A2:'Fuel and Go alternate',CA:'Critical aerodrome · ETOPS / drift-down / depress',EA:'Emergency aerodrome · dire emergency only'};
+const CATC={D:'var(--ok)',A1:'var(--ok)',A2:'var(--ok)',CA:'var(--warn)',EA:'var(--bad)'};
+function catTxt(k){return (k||'?')+' · '+(CATN[k]||'not in OM-C 12.2.2')}
+var NEA=[];
+var _catN=nearest;nearest=function(t,la,lo){const all=_catN(t,la,lo);NEA=all.filter(o=>o.a.k==='EA');const ad=all.filter(o=>o.a.k!=='EA');return ad.length?ad:all};
+function catSpan(cls,txt,colr){const s=document.createElement('span');s.className=cls;s.style.cssText=`display:block;margin-top:3px;font-size:12px;font-weight:600;color:${colr}`;s.textContent=txt;return s}
+function catShow(){const r=$('#read');if(!r||!NR||!NR.length)return;const dd=NR.find(o=>DA.has(o.a.k));
+ [[0,NR[0]],[1,dd]].forEach(([i,o])=>{const bx=r.children[i];if(!bx||!o)return;bx.querySelectorAll('.cat,.eacl').forEach(e=>e.remove());
+  const lb=bx.querySelector('span');if(lb&&i===0)lb.textContent='Nearest adequate (D/A1/A2/CA)';
+  const b=bx.querySelector('b');if(!b)return;let at=b.nextSibling&&b.nextSibling.nodeType===3?b.nextSibling:b;
+  const s=catSpan('cat',catTxt(o.a.k),CATC[o.a.k]||'var(--mute)');at.parentNode.insertBefore(s,at.nextSibling);
+  if(i===0){const e=NEA[0];if(e&&e.d<NR[0].d)s.after(catSpan('eacl',`EA closer: ${e.a.c} ${Math.round(e.d)} NM · ${e.a.n} · dire emergency only`,'var(--bad)'))}})}
+var _catU=update;update=function(){_catU();catShow()};
+const CATKEY='<p class="k" style="margin-top:4px">OM-C 12.2.2: <b>D</b> destination · <b>A1</b> fully capable alternate · <b>A2</b> fuel and go (refuel and redispatch, pax on board) · <b>CA</b> critical aerodrome (ETOPS / drift-down / depress; medical not recommended) · <b>EA</b> dire emergency only. D/A1/A2/CA are adequate.</p>';
+function eaRows(n){return NEA.slice(0,n).map(o=>`<div class="row" data-c="${o.a.c}"><span class="dot" style="background:${col[o.a.wx]}"></span><span><b>${esc(o.a.c)}</b><span class="tag">EA</span> ${esc(o.a.n)}<small>Emergency aerodrome · aircraft dire emergency only · ${wtxt[o.a.wx]}</small></span><span class="nm">${Math.round(o.d)} NM</span></div>`).join('')}
+var _catR=renderNear;renderNear=function(){_catR();const p=$('#pane');if(!p)return;const k=p.querySelector('p.k');if(k){k.innerHTML=k.innerHTML.replace(/^Usable fields/,'Adequate fields (D/A1/A2/CA)');k.insertAdjacentHTML('afterend',CATKEY)}
+ p.querySelectorAll('.row .tag').forEach(t=>{t.title=catTxt(t.textContent.trim())});
+ if(NEA.length)p.insertAdjacentHTML('beforeend','<h3 style="margin:12px 0 4px;color:var(--bad)">Emergency aerodromes (EA) · dire emergency only</h3>'+eaRows(3))};
+var _catD=dvShow;dvShow=function(){_catD();const p=$('#pane');if(!p||!NEA.length)return;const c=cur();
+ p.insertAdjacentHTML('beforeend','<h3 style="margin:12px 0 4px;color:var(--bad)">EA · aircraft dire emergency only (not adequate, OM-C 12.2.2)</h3>'+NEA.slice(0,3).map(o=>`<div class="dvr" data-c="${o.a.c}"><b>${esc(o.a.c)}</b><span class="tag">EA</span> ${esc(o.a.n)} <span class="nm" style="float:right"><b>${String(Math.round(brg(c.la,c.lo,o.a.la,o.a.lo))).padStart(3,'0')}°T</b> ${Math.round(o.d)} NM</span></div>`).join(''))};
+update();
